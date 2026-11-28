@@ -182,6 +182,51 @@ class RoomEngagementWorkerTest(unittest.TestCase):
         self.assertIn("Mozilla/5.0", calls[0][2]["User-Agent"])
         self.assertEqual(calls[0][3], 20)
 
+    def test_api_discovery_pages_past_excluded_candidates(self) -> None:
+        class FakeResponse:
+            def __init__(self, payload) -> None:
+                self.payload = payload
+
+            def raise_for_status(self) -> None:
+                pass
+
+            def json(self):
+                return self.payload
+
+        calls = []
+
+        def fake_get(url, *, params, headers, timeout):
+            calls.append(params["page"])
+            if params["page"] <= 2:
+                return FakeResponse(
+                    {
+                        "status": "next page",
+                        "data": [
+                            {"username": f"room_known_{index}"}
+                            for index in range((params["page"] - 1) * 20, params["page"] * 20)
+                        ],
+                    }
+                )
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "data": [
+                        {"username": "room_fresh_one"},
+                        {"username": "room_fresh_two"},
+                    ],
+                }
+            )
+
+        candidates = discover_candidates_from_api(
+            "https://room.rakuten.co.jp/search/user?keyword=test",
+            exclude_ids={f"room_known_{index}" for index in range(40)},
+            max_candidates=2,
+            http_get=fake_get,
+        )
+
+        self.assertEqual([candidate.id for candidate in candidates], ["room_fresh_one", "room_fresh_two"])
+        self.assertEqual(calls, [1, 2, 3])
+
     def test_user_search_submits_prefilled_keyword(self) -> None:
         page = FakeSearchPage()
 

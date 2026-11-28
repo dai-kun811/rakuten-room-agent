@@ -44,7 +44,7 @@ RESET_HOUR = 5
 OWN_ROOM_ID = "tora_papa"
 CAPTCHA_PATTERN = re.compile(r"captcha|ロボットではありません|画像認証", re.IGNORECASE)
 API_SEARCH_TIMEOUT_SECONDS = 20
-MAX_API_SEARCH_PAGES = 2
+MAX_API_SEARCH_PAGES = 10
 BROWSER_SEARCH_TIMEOUT_MS = 8_000
 MAX_DISCOVERY_SEARCH_URLS = 20
 PRIORITY_SEARCH_URLS = [
@@ -306,6 +306,8 @@ def candidate_from_search_user(user: Any) -> RoutineCandidate | None:
 def discover_candidates_from_api(
     search_url: str,
     *,
+    exclude_ids: Iterable[str] = (),
+    max_candidates: int | None = None,
     http_get: Any = requests.get,
 ) -> list[RoutineCandidate]:
     query = parse_qs(urlparse(search_url).query)
@@ -318,6 +320,7 @@ def discover_candidates_from_api(
             base_params[target] = value
 
     found: dict[str, RoutineCandidate] = {}
+    excluded = set(exclude_ids)
     for page in range(1, MAX_API_SEARCH_PAGES + 1):
         response = http_get(
             "https://room.rakuten.co.jp/api/user/search",
@@ -341,8 +344,10 @@ def discover_candidates_from_api(
             break
         for user in users:
             candidate = candidate_from_search_user(user)
-            if candidate is not None:
+            if candidate is not None and candidate.id not in excluded:
                 found[candidate.id] = candidate
+        if max_candidates is not None and len(found) >= max_candidates:
+            break
         if len(users) < 20:
             break
     return list(found.values())
@@ -587,7 +592,12 @@ def discover_candidates(
         if index >= MAX_DISCOVERY_SEARCH_URLS:
             break
         try:
-            api_candidates = discover_candidates_from_api(search_url)
+            remaining = None if max_candidates is None else max_candidates - len(found)
+            api_candidates = discover_candidates_from_api(
+                search_url,
+                exclude_ids=excluded,
+                max_candidates=remaining,
+            )
         except (requests.RequestException, ValueError, TypeError):
             api_candidates = []
         fresh_api_candidates = [candidate for candidate in api_candidates if candidate.id not in excluded]
