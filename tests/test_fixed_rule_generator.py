@@ -256,6 +256,31 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertEqual(classify_product_type(product), "unknown")
 
+    def test_crane_game_prize_is_not_treated_as_soothing_plush(self) -> None:
+        name = (
+            "クレーンゲーム アーム 本体 電動 おもちゃ UFOキャッチャー "
+            "クレーンマシン 景品 ぬいぐるみ お菓子 光る 音が出る"
+        )
+        product = replace(
+            product_for("soothing_plush"),
+            name=name,
+            caption=(
+                "クレーンキャッチャー コイン24枚付。飴やお菓子など好きな景品を入れ、"
+                "楽しい音楽とともに遊ぶ家庭用ゲーム機。"
+            ),
+            catchcopy="電動クレーンゲーム 家庭用",
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+
+    def test_generic_plush_reference_without_bedtime_identity_requires_review(self) -> None:
+        name = "子供向け おもちゃ ぬいぐるみ 音が出る 光る 室内遊び"
+        product = replace(
+            product_for("soothing_plush"), name=name, caption=name, catchcopy=name
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+
     def test_hooded_bath_towel_is_not_treated_as_swaddle(self) -> None:
         name = (
             "フード付き バスタオル バスローブ 子供 ベビー "

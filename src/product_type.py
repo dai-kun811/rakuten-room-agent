@@ -55,6 +55,33 @@ BOOK_PRODUCT_TERMS = [
     "絵本",
 ]
 
+# Prize machines and arcade-game listings often mention the plush toys that
+# can be placed inside them.  Those words describe possible prizes, not the
+# product being sold, so bedtime-plush copy would be factually wrong.
+UNSUPPORTED_PRIZE_MACHINE_TERMS = [
+    "クレーンゲーム",
+    "クレーンマシン",
+    "クレーンキャッチャー",
+    "ufoキャッチャー",
+]
+
+# A generic plush reference in SEO text is too weak to establish a soothing
+# bedtime toy.  Require the listing name itself to identify a plush/baby toy
+# together with explicit bedtime features.  This still accepts the supported
+# projector/music products while excluding prizes, character mentions, and
+# unrelated toys whose captions happen to contain music wording.
+SOOTHING_PLUSH_IDENTITY_TERMS = ["ぬいぐるみ", "ベビートイ"]
+SOOTHING_PLUSH_FEATURE_TERMS = [
+    "寝かしつけ",
+    "プラネタリウム",
+    "オルゴール",
+    "メロディー",
+    "心音",
+    "投影",
+    "音楽",
+    "ライト",
+]
+
 MAGNETIC_BLOCK_ACCESSORY_TERMS = [
     "単品パーツ",
     "追加パーツ",
@@ -227,6 +254,19 @@ def contains_any(text: str, words: list[str]) -> bool:
     return any(word.lower() in text for word in words)
 
 
+def is_supported_soothing_plush_identity(name_text: str) -> bool:
+    if contains_any(name_text, UNSUPPORTED_PRIZE_MACHINE_TERMS):
+        return False
+    if not contains_any(name_text, SOOTHING_PLUSH_IDENTITY_TERMS):
+        return False
+    if "寝かしつけ" in name_text:
+        return True
+    feature_count = sum(
+        1 for term in SOOTHING_PLUSH_FEATURE_TERMS if term in name_text
+    )
+    return feature_count >= 2
+
+
 def classify_room_product_type(product: Product) -> str:
     text = product.identity_text
     name_text = product.name.lower()
@@ -315,6 +355,11 @@ def classify_room_product_type(product: Product) -> str:
         return "diaper"
     for product_type in ROOM_PRODUCT_TYPE_PRIORITY:
         if contains_any(text, ROOM_PRODUCT_TYPE_KEYWORDS[product_type]):
+            if (
+                product_type == "soothing_plush"
+                and not is_supported_soothing_plush_identity(name_text)
+            ):
+                return "unknown"
             if (
                 product_type == "baby_care"
                 and contains_any(name_text, GENERIC_SKINCARE_TERMS)
