@@ -146,6 +146,29 @@ class RoomManifestV2Tests(unittest.TestCase):
         with self.assertRaises(ContractError):
             self.build(report(), revision=0)
 
+    def test_prize_machine_is_rejected_even_if_upstream_marks_quality_passed(self) -> None:
+        crane = report_item("morning")
+        crane.update(
+            {
+                "product_name": (
+                    "クレーンゲーム アーム 本体 電動 おもちゃ "
+                    "UFOキャッチャー 景品 ぬいぐるみ"
+                ),
+                "product_type": "soothing_plush",
+                "title": "寝かしつけぬいぐるみ｜光と音に",
+                "body": "寝かしつけぬいぐるみとして使う本文",
+            }
+        )
+
+        with self.assertRaisesRegex(ContractError, "unsupported prize machine"):
+            self.build(
+                report(
+                    crane,
+                    report_item("noon"),
+                    report_item("evening"),
+                )
+            )
+
     def test_recovery_manifest_requires_fenced_channel_and_valid_id(self) -> None:
         payload = self.build(report(), revision=3)
         payload["recovery_id"] = "recovery-20261007-01"

@@ -387,8 +387,19 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
     normalized_url = _required_text(candidate, "normalized_url")
     if normalize_product_url(product_url) != normalize_product_url(normalized_url):
         raise ContractError(f"manifest slot {slot} normalized_url does not match product_url")
-    _required_text(candidate, "product_name")
+    product_name = _required_text(candidate, "product_name")
     _required_text(candidate, "product_type")
+    normalized_name = product_name.lower()
+    unsupported_prize_machine_terms = (
+        "クレーンゲーム",
+        "クレーンマシン",
+        "クレーンキャッチャー",
+        "ufoキャッチャー",
+    )
+    if any(term in normalized_name for term in unsupported_prize_machine_terms):
+        raise ContractError(
+            f"manifest slot {slot} candidate is an unsupported prize machine"
+        )
     _required_text(candidate, "body")
     content_hash = _required_text(candidate, "content_hash")
     _validate_sha256(content_hash, f"manifest slot {slot} content_hash")
