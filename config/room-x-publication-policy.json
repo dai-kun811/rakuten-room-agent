@@ -1,0 +1,34 @@
+{
+  "authorized_writer": "official_api",
+  "native_scheduled_posts_allowed": false,
+  "promotion_audience": {
+    "age_evidence_product_types": [
+      "baby_sleep",
+      "diaper",
+      "ring_toy",
+      "sound_blocks",
+      "wipes"
+    ],
+    "always_allowed_product_types": [
+      "activity_cube",
+      "kids_camera",
+      "magnetic_blocks",
+      "stroller_storage",
+      "wooden_blocks"
+    ],
+    "blocked_product_types": [
+      "baby_bedding",
+      "baby_care",
+      "baby_walker_toy",
+      "formula",
+      "nursing_support",
+      "sleep_light",
+      "soothing_plush",
+      "swaddle"
+    ],
+    "max_age": 5,
+    "min_age": 2,
+    "profile_id": "x-2-to-5-v1"
+  },
+  "version": 1
+}

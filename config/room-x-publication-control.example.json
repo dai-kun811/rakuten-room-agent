@@ -1,0 +1,11 @@
+{
+  "authorized_writer": "official_api",
+  "incident_status": "resolved",
+  "native_schedule": {
+    "checked_at": "YYYY-MM-DDTHH:MM:SS+09:00",
+    "scheduled_count": 0
+  },
+  "reason": "Product, ROOM card, X copy, and native scheduled queue verified",
+  "state": "enabled",
+  "version": 1
+}

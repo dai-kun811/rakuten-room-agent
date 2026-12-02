@@ -89,5 +89,11 @@ Developer Consoleの利用上限は3米ドル以下、自動チャージはOFF�
 
 ## 安全な撤去
 
-Windowsタスク`RakutenROOMXPublisher`を無効化すれば新規公開は止まります。
+Windowsタスク`RakutenROOMXPublisher`を無効化すると公式API経路は止まります。
+ただしX公式画面の予約投稿は別経路なので、事故停止時は予約一覧も必ず確認します。
+API writerとX公式予約は併用せず、`config/room-x-publication-policy.json`の
+`authorized_writer=official_api`を唯一の公開経路とします。API送信前には未追跡の
+`.local/room-worker/x-publisher/publication-control.json`を読み、停止解除済み、
+未解決incidentなし、公式予約0件、予約一覧確認が24時間以内であることを必須とします。
+制御が無い、古い、矛盾する場合はfail-closedで送信しません。
 既存のROOM投稿、ROOM台帳、ROOM本番DB、Xの既存投稿は変更しません。

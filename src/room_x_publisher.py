@@ -11,6 +11,14 @@ from typing import Any, Mapping, Protocol
 
 from room_x_api import DpapiTokenStore, XApiClient, XApiError, XPostResultUncertain
 from room_x_content_planner import XContentPlanError, _plan_id, _require_plan_integrity
+from room_growth_metrics import GrowthMetricsError, record_x_publication
+from room_operation_contract import JST
+from room_x_governance import (
+    XGovernanceError,
+    load_publication_policy,
+    validate_promotion_binding,
+    validate_publication_control,
+)
 
 
 class PublisherClient(Protocol):
@@ -48,7 +56,11 @@ def _document_key(document: Mapping[str, Any]) -> str:
 
 
 def _validate_document(
-    document: Mapping[str, Any], *, today: date, media_path: Path | None
+    document: Mapping[str, Any],
+    *,
+    today: date,
+    media_path: Path | None,
+    publication_policy: Mapping[str, Any],
 ) -> tuple[str, str, bool]:
     try:
         plan_date = date.fromisoformat(str(document.get("plan_date", "")))
@@ -81,6 +93,10 @@ def _validate_document(
             raise XPublishError("promotion requires #PR and Paid Partnership disclosure")
         if media_path is not None:
             raise XPublishError("promotion does not accept an unreviewed media attachment")
+        try:
+            validate_promotion_binding(binding, publication_policy)
+        except XGovernanceError as exc:
+            raise XPublishError(str(exc)) from exc
         return kind, text, True
     if kind == "helpful":
         try:
@@ -108,10 +124,15 @@ def publish_document(
     access_token: str,
     media_path: Path | None = None,
     today: date | None = None,
+    publication_policy: Mapping[str, Any],
+    metrics_store_root: Path | None = None,
 ) -> dict[str, Any]:
     current_day = today or date.today()
     kind, text, paid_partnership = _validate_document(
-        document, today=current_day, media_path=media_path
+        document,
+        today=current_day,
+        media_path=media_path,
+        publication_policy=publication_policy,
     )
     key = _document_key(document)
     root = Path(state_dir)
@@ -188,7 +209,24 @@ def publish_document(
         "content_kind": kind,
         "paid_partnership": paid_partnership,
         "posted_at": datetime.now(timezone.utc).isoformat(),
+        "content_id": "x-" + hashlib.sha256(claim["document_id"].encode("utf-8")).hexdigest()[:20],
     }
+    if kind == "promotion":
+        binding = document.get("binding")
+        assert isinstance(binding, Mapping)
+        receipt["room_content_id"] = str(binding.get("room_content_id", ""))
+    try:
+        measurement = record_x_publication(
+            document,
+            receipt,
+            store_root=metrics_store_root or (root / "growth-metrics"),
+        )
+        receipt["measurement_registry_status"] = measurement["status"]
+    except (GrowthMetricsError, OSError) as exc:
+        # The X post already exists at this point.  Record the local evidence
+        # failure without raising, otherwise an operator may attempt a duplicate.
+        receipt["measurement_registry_status"] = "failed"
+        receipt["measurement_registry_error"] = type(exc).__name__
     _write_json(receipt_path, receipt)
     claim["state"] = "posted"
     claim["post_id"] = post_id
@@ -206,6 +244,16 @@ def main() -> int:
         default=Path(".local/room-worker/x-publisher"),
     )
     parser.add_argument(
+        "--publication-policy",
+        type=Path,
+        default=Path("config/room-x-publication-policy.json"),
+    )
+    parser.add_argument(
+        "--publication-control",
+        type=Path,
+        default=Path(".local/room-worker/x-publisher/publication-control.json"),
+    )
+    parser.add_argument(
         "--token-store",
         type=Path,
         default=Path(".local/room-worker/x-publisher/oauth-token.dpapi"),
@@ -213,6 +261,12 @@ def main() -> int:
     args = parser.parse_args()
     try:
         document = json.loads(args.document.read_text(encoding="utf-8"))
+        policy = load_publication_policy(args.publication_policy)
+        validate_publication_control(
+            args.publication_control,
+            policy,
+            now=datetime.now(tz=JST),
+        )
         store = DpapiTokenStore(args.token_store)
         bundle = store.load()
         client = XApiClient()
@@ -229,8 +283,16 @@ def main() -> int:
             client=client,
             access_token=refreshed.access_token,
             media_path=args.media,
+            publication_policy=policy,
+            metrics_store_root=args.state_dir.parent / "growth-metrics",
         )
-    except (OSError, json.JSONDecodeError, XApiError, XPublishError) as exc:
+    except (
+        OSError,
+        json.JSONDecodeError,
+        XApiError,
+        XPublishError,
+        XGovernanceError,
+    ) as exc:
         print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
         return 1
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))

@@ -288,6 +288,49 @@ class MainSelectionTest(unittest.TestCase):
             ["baby_care", "sleep_light", "activity_cube"],
         )
 
+    def test_diversify_products_applies_weekly_type_cap_when_alternatives_exist(self) -> None:
+        candidates = [
+            scored("手口ふき 厚手 80枚", "https://example.com/wipes", 140),
+            scored("キッズカメラ ゲームなし", "https://example.com/camera", 100),
+            scored("ベビーカーバッグ 大容量", "https://example.com/stroller", 99),
+            scored("マグネットブロック 48ピース", "https://example.com/blocks", 98),
+        ]
+        recent_history = [
+            {"日付": f"2026-10-0{day}", "商品タイプ": "wipes", "ステータス": "posted"}
+            for day in range(2, 6)
+        ]
+
+        selected = diversify_products(
+            candidates,
+            recent_history,
+            limit=3,
+            today=date(2026, 10, 6),
+        )
+
+        self.assertNotIn(
+            "wipes",
+            [classify_product_type(item.product) for item in selected],
+        )
+
+    def test_diversify_products_relaxes_weekly_cap_to_fill_slots(self) -> None:
+        candidates = [
+            scored(f"おしりふき 厚手 {index}", f"https://example.com/wipes-{index}", 100 - index)
+            for index in range(3)
+        ]
+        recent_history = [
+            {"日付": f"2026-10-0{day}", "商品タイプ": "wipes", "ステータス": "posted"}
+            for day in range(2, 6)
+        ]
+
+        selected = diversify_products(
+            candidates,
+            recent_history,
+            limit=3,
+            today=date(2026, 10, 6),
+        )
+
+        self.assertEqual(len(selected), 3)
+
     def test_generate_until_ready_fills_all_six_post_slots(self) -> None:
         candidates = [
             scored("おしりふき 厚手 失敗1", "https://example.com/fail-1", 110),

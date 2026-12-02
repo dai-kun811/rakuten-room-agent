@@ -37,13 +37,13 @@ from room_x_schedule_worker import (
 from room_x_content_planner import plan_x_content, x_weighted_length
 
 
-def candidate(product_url: str, label: str = "ベビー保湿剤") -> dict[str, object]:
+def candidate(product_url: str, label: str = "ベビーカーバッグ") -> dict[str, object]:
     return {
         "product_url": product_url,
         "normalized_url": product_url,
         "product_name": label,
         "short_product_label": label,
-        "product_type": "baby_care",
+        "product_type": "stroller_storage",
         "title": f"{label}を選ぶ前に",
         "purchase_checkpoints": "成分 使う部位 対象月齢",
         "quality": {"status": "passed", "score": 95, "errors": []},
@@ -201,7 +201,7 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
 
     def test_promo_copy_uses_candidate_label_and_checkpoints(self) -> None:
         copy = build_promo_copy(candidate("https://item.rakuten.co.jp/shop/item"))
-        self.assertIn("ベビー保湿剤", copy)
+        self.assertIn("ベビーカーバッグ", copy)
         self.assertIn("成分・使う部位・対象月齢", copy)
         self.assertTrue(copy.endswith("#PR"))
 

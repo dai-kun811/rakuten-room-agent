@@ -12,6 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_x_api import XPostResultUncertain
 from room_x_content_planner import plan_x_content, release_promotion
 from room_x_publisher import XPublishError, publish_document
+from room_x_governance import load_publication_policy
+
+
+POLICY = load_publication_policy(
+    Path(__file__).resolve().parents[1] / "config" / "room-x-publication-policy.json"
+)
 
 
 class FakeClient:
@@ -48,6 +54,12 @@ def promotion_document(day: date) -> dict[str, object]:
                     "ready": True,
                     "review_reasons": [],
                     "promo_copy": "朝の準備を整えやすい育児用品です。 #PR",
+                    "product_name": "ベビーカーバッグ",
+                    "product_type": "stroller_storage",
+                    "content_hash": "a" * 64,
+                    "room_content_id": "room-content-1",
+                    "audience_profile_id": "x-2-to-5-v1",
+                    "audience_fit": True,
                 }
             ],
         }
@@ -113,8 +125,14 @@ class RoomXPublisherTest(unittest.TestCase):
                 client=client,
                 access_token="secret",
                 today=day,
+                publication_policy=POLICY,
+            )
+            content_files = list(
+                (Path(temporary) / "growth-metrics" / "contents").glob("*.json")
             )
         self.assertEqual(result["status"], "posted")
+        self.assertEqual(result["measurement_registry_status"], "created")
+        self.assertEqual(len(content_files), 1)
         self.assertTrue(client.posts[0]["paid_partnership"])
         self.assertEqual(client.posts[0]["media_ids"], ())
 
@@ -131,6 +149,7 @@ class RoomXPublisherTest(unittest.TestCase):
                 access_token="secret",
                 media_path=visual,
                 today=day,
+                publication_policy=POLICY,
             )
         self.assertEqual(result["status"], "posted")
         self.assertEqual(client.posts[0]["media_ids"], ("media-1",))
@@ -147,6 +166,7 @@ class RoomXPublisherTest(unittest.TestCase):
                 client=first_client,
                 access_token="secret",
                 today=day,
+                publication_policy=POLICY,
             )
             second_client = FakeClient()
             result = publish_document(
@@ -155,6 +175,7 @@ class RoomXPublisherTest(unittest.TestCase):
                 client=second_client,
                 access_token="secret",
                 today=day,
+                publication_policy=POLICY,
             )
         self.assertEqual(result["status"], "already_posted")
         self.assertEqual(second_client.posts, [])
@@ -170,6 +191,7 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(uncertain=True),
                     access_token="secret",
                     today=day,
+                    publication_policy=POLICY,
                 )
             with self.assertRaisesRegex(XPublishError, "user verification"):
                 publish_document(
@@ -178,6 +200,7 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=day,
+                    publication_policy=POLICY,
                 )
             self.assertEqual(len(list((state / "uncertain").glob("*.json"))), 1)
 
@@ -192,6 +215,7 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=date(2026, 11, 15),
+                    publication_policy=POLICY,
                 )
             self.assertFalse((state / "claims").exists())
 
@@ -208,6 +232,7 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=day,
+                    publication_policy=POLICY,
                 )
             self.assertFalse((state / "claims").exists())
 
@@ -221,6 +246,7 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=day,
+                    publication_policy=POLICY,
                 )
 
 

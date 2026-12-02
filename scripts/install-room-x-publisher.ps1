@@ -16,10 +16,12 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $worker = Join-Path $projectRoot "src\room_x_schedule_worker.py"
 $catalog = Join-Path $projectRoot "config\room-x-helpful-cards.json"
+$policy = Join-Path $projectRoot "config\room-x-publication-policy.json"
+$publicationControl = Join-Path $projectRoot ".local\room-worker\x-publisher\publication-control.json"
 $tokenStore = Join-Path $projectRoot ".local\room-worker\x-publisher\oauth-token.dpapi"
 $taskName = "RakutenROOMXPublisher"
 
-foreach ($path in @($python, $worker, $catalog)) {
+foreach ($path in @($python, $worker, $catalog, $policy)) {
     if (-not (Test-Path -LiteralPath $path)) {
         throw "Required file was not found: $path"
     }
@@ -37,6 +39,8 @@ if ($Preview) {
         TrialStartDate = $env:X_TRIAL_START_DATE
         TrialEndDate = $env:X_TRIAL_END_DATE
         ApprovedMonthlyBudgetUsd = $env:X_APPROVED_MONTHLY_BUDGET_USD
+        AuthorizedWriter = "official_api"
+        PublicationControlConfigured = Test-Path -LiteralPath $publicationControl
         State = "Preview"
     }
     return
@@ -67,6 +71,9 @@ $task = New-ScheduledTask `
 
 if (-not (Test-Path -LiteralPath $tokenStore)) {
     throw "X OAuth token store is not configured. Run the approved OAuth setup first."
+}
+if (-not (Test-Path -LiteralPath $publicationControl)) {
+    throw "X publication control is missing. Verify that the native scheduled queue is empty before enabling the API writer."
 }
 if ([string]::IsNullOrWhiteSpace($env:X_OAUTH_CLIENT_ID)) {
     throw "X_OAUTH_CLIENT_ID is not configured for the current user."

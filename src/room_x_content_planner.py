@@ -67,6 +67,12 @@ class RoomCandidate:
     ready: bool
     review_reasons: tuple[str, ...]
     promo_copy: str
+    product_name: str
+    product_type: str
+    content_hash: str
+    room_content_id: str
+    audience_profile_id: str
+    audience_fit: bool
 
 
 @dataclass(frozen=True)
@@ -148,6 +154,18 @@ def _candidate(value: Mapping[str, Any]) -> RoomCandidate:
         ready=ready,
         review_reasons=tuple(str(item).strip() for item in reasons),
         promo_copy=promo_copy,
+        product_name=_text(value.get("product_name") or value.get("title"), "product_name"),
+        product_type=_text(value.get("product_type") or value.get("category"), "product_type"),
+        content_hash=_text(value.get("content_hash") or value.get("product_id"), "content_hash"),
+        room_content_id=_text(
+            value.get("room_content_id") or f"legacy-room:{value.get('product_id', '')}",
+            "room_content_id",
+        ),
+        audience_profile_id=_text(
+            value.get("audience_profile_id") or "legacy-unspecified",
+            "audience_profile_id",
+        ),
+        audience_fit=value.get("audience_fit", True) is True,
     )
 
 
@@ -318,6 +336,7 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             and not item.review_reasons
             and item.quality_score >= MIN_PROMO_QUALITY
             and item.product_id not in recent
+            and item.audience_fit
         ]
         eligible.sort(key=lambda item: (SLOT_ORDER[item.slot], -item.quality_score, item.product_id))
         if not eligible:
@@ -331,6 +350,12 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 "category": item.category,
                 "quality_score": item.quality_score,
                 "promo_copy": item.promo_copy,
+                "product_name": item.product_name,
+                "product_type": item.product_type,
+                "content_hash": item.content_hash,
+                "room_content_id": item.room_content_id,
+                "audience_profile_id": item.audience_profile_id,
+                "audience_fit": item.audience_fit,
             }
             for item in eligible
         )

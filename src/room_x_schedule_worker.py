@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from datetime import date, datetime, time, timedelta, timezone
@@ -30,6 +31,13 @@ from room_x_content_planner import (
     release_promotion,
 )
 from room_x_publisher import XPublishError, publish_document
+from room_x_governance import (
+    XGovernanceError,
+    load_publication_policy,
+    promotion_audience_fit,
+    room_content_id,
+    validate_publication_control,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +47,8 @@ DATABASE_PATH = STATE_ROOT / "operations.db"
 HELPFUL_CARDS_PATH = PROJECT_ROOT / "config" / "room-x-helpful-cards.json"
 HELPFUL_APPROVALS_PATH = PROJECT_ROOT / "config" / "room-x-helpful-approvals.json"
 TOKEN_STORE_PATH = X_STATE_ROOT / "oauth-token.dpapi"
+PUBLICATION_POLICY_PATH = PROJECT_ROOT / "config" / "room-x-publication-policy.json"
+PUBLICATION_CONTROL_PATH = X_STATE_ROOT / "publication-control.json"
 PROMO_SLOT_TIMES = {
     "morning": time(8, 5),
     "noon": time(12, 5),
@@ -213,7 +223,12 @@ def snapshot_from_manifest(
     manifest: Mapping[str, Any],
     *,
     recent_promoted_product_ids: tuple[str, ...] = (),
+    policy: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    policy = dict(policy or load_publication_policy(PUBLICATION_POLICY_PATH))
+    audience = policy.get("promotion_audience")
+    if not isinstance(audience, Mapping):
+        raise XScheduleError("X promotion audience policy is missing")
     day = str(manifest.get("routine_date_jst", ""))
     try:
         date.fromisoformat(day)
@@ -235,9 +250,16 @@ def snapshot_from_manifest(
         errors = quality.get("errors", [])
         if not isinstance(errors, list):
             errors = ["invalid_quality_errors"]
+        audience_fit, audience_reason = promotion_audience_fit(candidate, policy)
+        review_reasons = [str(item) for item in errors if str(item).strip()]
+        if audience_reason:
+            review_reasons.append(audience_reason)
         product_url = _canonical_product_url(
             str(candidate.get("normalized_url") or candidate.get("product_url") or "")
         )
+        content_hash = str(candidate.get("content_hash", "")).strip()
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", content_hash):
+            review_reasons.append("content_hash_invalid")
         candidates.append(
             {
                 "slot": slot,
@@ -245,9 +267,25 @@ def snapshot_from_manifest(
                 "product_url": product_url,
                 "title": str(candidate.get("title", "")),
                 "category": str(candidate.get("product_type", "")),
+                "product_name": str(candidate.get("product_name", "")),
+                "product_type": str(candidate.get("product_type", "")),
+                "content_hash": content_hash,
+                "room_content_id": room_content_id(
+                    routine_date=day,
+                    slot=slot,
+                    product_url=product_url,
+                    content_hash=content_hash,
+                ),
+                "audience_profile_id": str(audience.get("profile_id", "")),
+                "audience_fit": audience_fit,
                 "quality_score": int(quality.get("score", 0)),
-                "ready": value.get("status") == "ready" and quality.get("status") == "passed",
-                "review_reasons": [str(item) for item in errors if str(item).strip()],
+                "ready": (
+                    value.get("status") == "ready"
+                    and quality.get("status") == "passed"
+                    and audience_fit
+                    and not review_reasons
+                ),
+                "review_reasons": review_reasons,
                 "promo_copy": build_promo_copy(candidate),
             }
         )
@@ -396,6 +434,7 @@ def prepare_daily_plan(
     manifest: Mapping[str, Any] | None,
     cards_payload: Mapping[str, Any] | None,
     state_root: Path = X_STATE_ROOT,
+    policy: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     day = now.astimezone(JST).date()
     plan_path = Path(state_root) / "plans" / f"{day.isoformat()}.json"
@@ -411,7 +450,9 @@ def prepare_daily_plan(
         if manifest is None:
             raise XScheduleError("promotion day requires today's ROOM manifest")
         snapshot = snapshot_from_manifest(
-            manifest, recent_promoted_product_ids=promoted
+            manifest,
+            recent_promoted_product_ids=promoted,
+            policy=policy,
         )
     else:
         if cards_payload is None:
@@ -478,9 +519,16 @@ def publish_scheduled_document(
     token_store_path: Path,
     client_id: str,
     client_secret: str,
+    publication_policy: Mapping[str, Any],
+    publication_control_path: Path,
 ) -> dict[str, Any]:
     if not in_publish_window(now, document):
         raise XScheduleError("current time is outside the scheduled X publication window")
+    validate_publication_control(
+        publication_control_path,
+        publication_policy,
+        now=now,
+    )
     store = DpapiTokenStore(token_store_path)
     bundle = store.load()
     client = XApiClient()
@@ -496,6 +544,8 @@ def publish_scheduled_document(
         access_token=refreshed.access_token,
         media_path=media_path,
         today=now.astimezone(JST).date(),
+        publication_policy=publication_policy,
+        metrics_store_root=Path(state_root).parent / "growth-metrics",
     )
 
 
@@ -529,7 +579,13 @@ def run_once(*, now: datetime, apply: bool) -> dict[str, Any]:
     from room_x_room_evidence import find_room_detail_for_product
 
     local = now.astimezone(JST)
+    publication_policy = load_publication_policy(PUBLICATION_POLICY_PATH)
     if apply:
+        validate_publication_control(
+            PUBLICATION_CONTROL_PATH,
+            publication_policy,
+            now=local,
+        )
         validate_profit_trial_gate(
             local,
             start_date_value=os.environ.get("X_TRIAL_START_DATE", ""),
@@ -557,6 +613,7 @@ def run_once(*, now: datetime, apply: bool) -> dict[str, Any]:
         manifest=manifest,
         cards_payload=cards_payload,
         state_root=X_STATE_ROOT,
+        policy=publication_policy,
     )
     if not in_publish_window(local, plan):
         return {"status": "planned", "plan_id": plan["plan_id"]}
@@ -589,6 +646,8 @@ def run_once(*, now: datetime, apply: bool) -> dict[str, Any]:
         token_store_path=TOKEN_STORE_PATH,
         client_id=os.environ.get("X_OAUTH_CLIENT_ID", ""),
         client_secret=os.environ.get("X_OAUTH_CLIENT_SECRET", ""),
+        publication_policy=publication_policy,
+        publication_control_path=PUBLICATION_CONTROL_PATH,
     )
 
 
@@ -598,7 +657,13 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = run_once(now=datetime.now(tz=JST), apply=args.apply)
-    except (XScheduleError, XContentPlanError, XApiError, XPublishError) as exc:
+    except (
+        XScheduleError,
+        XContentPlanError,
+        XApiError,
+        XPublishError,
+        XGovernanceError,
+    ) as exc:
         print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
         return 1
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))

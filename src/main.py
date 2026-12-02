@@ -40,6 +40,7 @@ from room_operation_contract import JST
 LOGGER = logging.getLogger("rakuten-room-agent")
 POST_SLOTS = ("morning", "noon", "evening")
 TARGET_READY_POSTS = len(POST_SLOTS)
+WEEKLY_PRODUCT_TYPE_SOFT_CAP = 4
 SEARCH_KEYWORDS_PER_CATEGORY = 6
 SEARCH_PAGES_PER_KEYWORD = 3
 # Most normal runs stop after the first three ready items.  When quality
@@ -559,7 +560,12 @@ def diversify_products(
     selected_types: Counter[str] = Counter()
     selected_axes: Counter[str] = Counter()
 
-    def add_with_limits(max_per_type: int, max_per_axis: int) -> None:
+    def add_with_limits(
+        max_per_type: int,
+        max_per_axis: int,
+        *,
+        respect_weekly_soft_cap: bool,
+    ) -> None:
         for item in ranked:
             if len(selected) >= limit:
                 return
@@ -567,6 +573,11 @@ def diversify_products(
                 continue
             product_type = classify_product_type(item.product)
             axis = selection_axis(item)
+            if (
+                respect_weekly_soft_cap
+                and seven_day_types[product_type] >= WEEKLY_PRODUCT_TYPE_SOFT_CAP
+            ):
+                continue
             if (
                 selected_types[product_type] >= max_per_type
                 or selected_axes[axis] >= max_per_axis
@@ -579,9 +590,15 @@ def diversify_products(
     # Put one daily-need item, one explicit pain solver, and one discovery
     # item near the top whenever the available products permit it.  Later
     # passes retain recovery capacity without forcing a weak candidate.
-    add_with_limits(1, 1)
-    add_with_limits(1, 2)
-    add_with_limits(2, 2)
+    # Prefer types used fewer than four times in the rolling seven-day window.
+    # This is intentionally a soft cap: later passes relax it so diversity can
+    # never cause a missing daily slot when the candidate pool is narrow.
+    add_with_limits(1, 1, respect_weekly_soft_cap=True)
+    add_with_limits(1, 2, respect_weekly_soft_cap=True)
+    add_with_limits(2, 2, respect_weekly_soft_cap=True)
+    add_with_limits(1, 1, respect_weekly_soft_cap=False)
+    add_with_limits(1, 2, respect_weekly_soft_cap=False)
+    add_with_limits(2, 2, respect_weekly_soft_cap=False)
     for item in ranked:
         if len(selected) >= limit:
             break

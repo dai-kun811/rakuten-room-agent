@@ -4,6 +4,8 @@ __pycache__/
 *.b64
 !tests/fixtures/*.json
 !schemas/*.schema.json
+!config/room-x-publication-policy.json
+!config/room-x-publication-control.example.json
 .pytest_cache/
 .venv/
 venv/
