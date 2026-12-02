@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Iterable
 
-from product_type import classify_room_product_type
+from product_type import classify_room_product_type, room_product_identity_error
 from rakuten_api import Product
 from scoring import ScoredProduct
 
@@ -806,6 +806,12 @@ def clean_product_name(product: Product) -> tuple[str, str, list[str]]:
     short_label = short_label_for(product_type, product.identity_text)
     if product_type == "unknown" or not short_label:
         errors.append("short_name_unresolved: 商品タイプまたは短縮名を確定できない")
+    identity_error = room_product_identity_error(product.name, product_type)
+    if product_type != "unknown" and identity_error:
+        errors.append(
+            "product_identity_mismatch: "
+            f"商品名から育児商材としての商品タイプを確認できない ({identity_error})"
+        )
     return cleaned, short_label, errors
 
 

@@ -18,6 +18,7 @@ from fixed_rule_generator import (
     classify_product_type,
 )
 from generation_report import GenerationReportItem, write_generation_reports
+from product_type import room_product_identity_error
 from rakuten_api import Product, RakutenApiClient, rotating_categories
 from scoring import (
     ScoredProduct,
@@ -590,7 +591,11 @@ def diversify_products(
 
 
 def is_supported_room_product(product: Product) -> bool:
-    return classify_product_type(product) in SUPPORTED_ROOM_PRODUCT_TYPES
+    product_type = classify_product_type(product)
+    return (
+        product_type in SUPPORTED_ROOM_PRODUCT_TYPES
+        and not room_product_identity_error(product.name, product_type)
+    )
 
 
 def selection_axis_for_type(product_type: str) -> str:

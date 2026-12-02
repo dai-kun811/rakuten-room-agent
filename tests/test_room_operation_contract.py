@@ -27,7 +27,7 @@ def candidate(url: str = "https://item.rakuten.co.jp/shop/item-1") -> dict:
     return {
         "product_url": url,
         "normalized_url": url,
-        "product_name": "テスト商品",
+        "product_name": "ベビー おしりふき 80枚 テスト商品",
         "product_type": "wipes",
         "title": "おしりふき｜外出時の補充",
         "body": body,

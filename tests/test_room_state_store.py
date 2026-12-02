@@ -787,8 +787,9 @@ class RoomStateStoreTests(unittest.TestCase):
                 url = f"https://item.rakuten.co.jp/shop/{slot}-{suffix}"
                 body = f"{slot} の確認済み商品情報です。"
                 slots[slot] = {"status": "ready", "candidate": {
-                    "product_url": url, "normalized_url": url, "product_name": slot,
-                    "product_type": "test", "body": body,
+                    "product_url": url, "normalized_url": url,
+                    "product_name": f"ベビー保湿剤 ベビーローション {slot}",
+                    "product_type": "baby_care", "body": body,
                     "content_hash": hashlib.sha256(body.encode()).hexdigest(),
                     "quality": {"status": "passed", "errors": []},
                 }}

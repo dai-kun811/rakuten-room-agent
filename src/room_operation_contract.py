@@ -10,6 +10,8 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from product_type import room_product_identity_error
+
 
 def _load_jst():
     fallback = timezone(timedelta(hours=9), name="Asia/Tokyo")
@@ -388,7 +390,7 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
     if normalize_product_url(product_url) != normalize_product_url(normalized_url):
         raise ContractError(f"manifest slot {slot} normalized_url does not match product_url")
     product_name = _required_text(candidate, "product_name")
-    _required_text(candidate, "product_type")
+    product_type = _required_text(candidate, "product_type")
     normalized_name = product_name.lower()
     unsupported_prize_machine_terms = (
         "クレーンゲーム",
@@ -399,6 +401,11 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
     if any(term in normalized_name for term in unsupported_prize_machine_terms):
         raise ContractError(
             f"manifest slot {slot} candidate is an unsupported prize machine"
+        )
+    identity_error = room_product_identity_error(product_name, product_type)
+    if identity_error:
+        raise ContractError(
+            f"manifest slot {slot} candidate product identity mismatch: {identity_error}"
         )
     _required_text(candidate, "body")
     content_hash = _required_text(candidate, "content_hash")

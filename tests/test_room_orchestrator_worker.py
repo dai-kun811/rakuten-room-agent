@@ -23,9 +23,9 @@ def candidate(slot: str) -> dict:
     value = {
         "product_url": f"https://item.rakuten.co.jp/shop/{slot}",
         "normalized_url": f"https://item.rakuten.co.jp/shop/{slot}",
-        "product_name": slot,
+        "product_name": f"ベビー保湿剤 ベビーローション {slot}",
         "short_product_label": slot,
-        "product_type": "test",
+        "product_type": "baby_care",
         "title": slot,
         "body": f"{slot}の商品内容を確認した安全な投稿本文です。購入前の確認点も案内します。",
         "hashtags": ["#育児"],

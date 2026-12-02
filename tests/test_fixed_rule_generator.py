@@ -615,6 +615,26 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         )
         self.assertEqual(classify_product_type(product), "sleep_light")
 
+    def test_product_name_must_independently_ground_parenting_identity(self) -> None:
+        product = replace(
+            product_for("sleep_light"),
+            name="デジタル置き時計 USB充電 音量調整 インテリア用",
+            caption="ホワイトノイズ 授乳ライト 寝かしつけ",
+            catchcopy="ホワイトノイズ 授乳ライト",
+        )
+
+        self.assertEqual(classify_product_type(product), "sleep_light")
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 2)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "needs_review")
+        self.assertTrue(
+            any("product_identity_mismatch" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
     def test_sleep_light_with_night_light_overlap_stays_quality_ready(self) -> None:
         product = replace(
             product_for("sleep_light"),
@@ -2185,7 +2205,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
     def test_baby_care_three_item_set_names_each_care_step(self) -> None:
         product = replace(
             product_for("baby_care"),
-            name="スターターセット3 ヘアウォッシュ280ml ボディウォッシュ450ml リッチミルク350g",
+            name="ベビー スターターセット3 ヘアウォッシュ280ml ボディウォッシュ450ml リッチミルク350g",
             caption="ベビーケア ヘアウォッシュ ボディウォッシュ ベビーローション 保湿ミルク 3品セット",
             catchcopy="ヘアウォッシュ ボディウォッシュ ベビーローション 保湿ミルク スターターセット",
             url="https://example.com/baby-care/starter-3",
@@ -2446,7 +2466,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             ),
             (
                 "baby_sleep",
-                "4重ガーゼ スリーパー コットン 洗える",
+                "ベビー 4重ガーゼ スリーパー コットン 洗える",
                 "4重ガーゼ スリーパー コットン 洗える 通年 サイズ",
             ),
             (

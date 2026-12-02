@@ -13,7 +13,7 @@ from room_operation_contract import ContractError, validate_manifest_v2
 def report_item(slot: str, *, status: str = "ready", errors: list[str] | None = None) -> dict:
     quality_errors = list(errors or [])
     return {
-        "product_name": f"商品-{slot}",
+        "product_name": f"厚手 おしりふき 80枚 商品-{slot}",
         "product_url": f"https://item.rakuten.co.jp/shop/{slot}/?scid=test",
         "short_product_label": f"短縮名-{slot}",
         "product_type": "wipes",
@@ -164,6 +164,26 @@ class RoomManifestV2Tests(unittest.TestCase):
             self.build(
                 report(
                     crane,
+                    report_item("noon"),
+                    report_item("evening"),
+                )
+            )
+
+    def test_parenting_type_must_be_grounded_in_product_name(self) -> None:
+        unrelated = report_item("morning")
+        unrelated.update(
+            {
+                "product_name": "デジタル置き時計 USB充電 音量調整 インテリア用",
+                "product_type": "sleep_light",
+                "title": "授乳ライト｜夜の手元に",
+                "body": "授乳ライトとして使う本文",
+            }
+        )
+
+        with self.assertRaisesRegex(ContractError, "product identity mismatch"):
+            self.build(
+                report(
+                    unrelated,
                     report_item("noon"),
                     report_item("evening"),
                 )

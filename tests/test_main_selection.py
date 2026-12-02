@@ -191,6 +191,23 @@ class MainSelectionTest(unittest.TestCase):
             ["magnetic_blocks", "sleep_light", "diaper"],
         )
 
+    def test_parenting_words_outside_product_name_do_not_make_item_postable(self) -> None:
+        unrelated = Product(
+            category="育児家電",
+            name="デジタル置き時計 USB充電 音量調整 インテリア用",
+            url="https://example.com/unrelated-clock",
+            price=2980,
+            review_count=100,
+            review_average=4.5,
+            caption="ホワイトノイズ 授乳ライト 寝かしつけ",
+            catchcopy="ホワイトノイズ 授乳ライト",
+            shop_name="時計店",
+            image_url="https://example.com/clock.jpg",
+        )
+
+        self.assertEqual(classify_product_type(unrelated), "sleep_light")
+        self.assertFalse(is_supported_room_product(unrelated))
+
     def test_baby_bedding_cover_is_unsupported_before_generation(self) -> None:
         cover = scored(
             "抱っこ布団カバー 日本製 mayu ねんねクッション専用",

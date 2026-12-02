@@ -33,7 +33,7 @@ def manifest(*, day: str = "2026-10-06") -> dict:
             "candidate": {
                 "product_url": url,
                 "normalized_url": url,
-                "product_name": f"商品 {index}",
+                "product_name": f"ベビー保湿剤 ベビーローション 商品 {index}",
                 "short_product_label": f"商品{index}",
                 "product_type": "baby_care",
                 "title": f"商品{index}｜毎日の準備",

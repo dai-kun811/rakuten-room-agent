@@ -206,6 +206,76 @@ ROOM_PRODUCT_TYPE_PRIORITY = [
     "wooden_blocks",
 ]
 
+# The search category, catch copy, and SEO description can contain parenting
+# words for adjacent products.  A product may enter automatic posting only
+# when the sold item's *name* independently grounds the selected ROOM type.
+# These terms are intentionally narrower than the discovery keywords above:
+# losing a candidate is safer than publishing an unrelated item.
+ROOM_PRODUCT_NAME_IDENTITY_TERMS = {
+    "wipes": ["おしりふき", "手口ふき", "手口拭き"],
+    "swaddle": ["おくるみ", "スワドル", "モロー反射", "ねくるみ"],
+    "nursing_support": [
+        "授乳サポート",
+        "ハンズフリー授乳",
+        "授乳クッション",
+        "授乳枕",
+        "授乳用品",
+        "ミルクサポート",
+        "哺乳瓶ホルダー",
+        "ナーシングピロー",
+    ],
+    "baby_bedding": ["抱っこ布団", "ねんねクッション", "ベビー布団"],
+    "diaper": [
+        "紙おむつ",
+        "紙オムツ",
+        "おむつポーチ",
+        "オムツポーチ",
+        "おむつストッカー",
+        "オムツストッカー",
+        "おむつ替えシート",
+        "オムツ替えシート",
+    ],
+    "formula": ["粉ミルク", "液体ミルク", "フォローアップミルク"],
+    "baby_walker_toy": ROOM_PRODUCT_TYPE_KEYWORDS["baby_walker_toy"],
+    "activity_cube": ROOM_PRODUCT_TYPE_KEYWORDS["activity_cube"],
+    "ring_toy": ROOM_PRODUCT_TYPE_KEYWORDS["ring_toy"],
+    "kids_camera": ROOM_PRODUCT_TYPE_KEYWORDS["kids_camera"],
+    "stroller_storage": [
+        "ベビーカーバッグ",
+        "ベビーカー用バッグ",
+        "ベビーカー収納",
+    ],
+}
+
+EXPLICIT_CHILD_AUDIENCE_TERMS = [
+    "ベビー",
+    "baby",
+    "赤ちゃん",
+    "あかちゃん",
+    "新生児",
+    "乳児",
+    "子ども用",
+    "こども用",
+    "キッズ",
+]
+
+NON_PARENTING_PRODUCT_NAME_TERMS = [
+    *UNSUPPORTED_PRIZE_MACHINE_TERMS,
+    *UNSUPPORTED_BOARD_GAME_TERMS,
+    "ペット",
+    "犬用",
+    "猫用",
+    "大人用",
+    "介護",
+    "尿取り",
+    "リハビリ",
+    "防犯",
+    "監視カメラ",
+    "美顔器",
+    "背景布",
+    "撮影用",
+]
+
 EDUCATIONAL_KEYWORDS = [
     "積み木",
     "つみき",
@@ -265,6 +335,79 @@ def is_supported_soothing_plush_identity(name_text: str) -> bool:
         1 for term in SOOTHING_PLUSH_FEATURE_TERMS if term in name_text
     )
     return feature_count >= 2
+
+
+def room_product_identity_error(product_name: str, product_type: str) -> str:
+    """Return a fail-closed reason when the sold-item name does not ground its type."""
+    name_text = str(product_name).strip().lower()
+    normalized_type = str(product_type).strip()
+    if not name_text:
+        return "product_name_missing"
+    if normalized_type not in ROOM_PRODUCT_TYPE_PRIORITY:
+        return "unsupported_product_type"
+    if contains_any(name_text, NON_PARENTING_PRODUCT_NAME_TERMS):
+        return "non_parenting_product_identity"
+    if contains_any(name_text, UNSUPPORTED_NURSING_DEVICE_TERMS):
+        return "unsupported_nursing_device_identity"
+    if contains_any(name_text, STROLLER_COVER_IDENTITY_TERMS):
+        return "stroller_cover_identity"
+    if BABY_BEDDING_COVER_ONLY_PATTERN.search(name_text) and "カバー付き" not in name_text:
+        return "bedding_cover_only_identity"
+    if normalized_type == "soothing_plush":
+        return "" if is_supported_soothing_plush_identity(name_text) else "soothing_plush_identity_missing"
+    if normalized_type == "baby_care":
+        has_care_identity = contains_any(
+            name_text,
+            [
+                "保湿",
+                "ローション",
+                "クリーム",
+                "ワセリン",
+                "爪切り",
+                "鼻吸い",
+                "鼻水吸引",
+                "体温計",
+                "ケア用品",
+                "ヘアウォッシュ",
+                "ボディウォッシュ",
+                "ボディソープ",
+                "保湿ミルク",
+                "リッチミルク",
+            ],
+        )
+        if has_care_identity and contains_any(name_text, EXPLICIT_CHILD_AUDIENCE_TERMS):
+            return ""
+        return "baby_care_audience_missing"
+    if normalized_type == "baby_sleep":
+        has_sleep_identity = contains_any(
+            name_text,
+            ["スリーパー", "ガーゼケット", "ベビーケット", "ベビーベッド", "寝冷え"],
+        )
+        if has_sleep_identity and contains_any(name_text, EXPLICIT_CHILD_AUDIENCE_TERMS):
+            return ""
+        return "baby_sleep_audience_missing"
+    if normalized_type == "sleep_light":
+        if contains_any(name_text, ["授乳ライト", "寝かしつけライト"]):
+            return ""
+        if "ホワイトノイズ" in name_text and contains_any(
+            name_text, EXPLICIT_CHILD_AUDIENCE_TERMS
+        ):
+            return ""
+        return "sleep_light_parenting_identity_missing"
+    if normalized_type == "sound_blocks":
+        has_blocks = contains_any(name_text, ["積み木", "つみき", "ブロック"])
+        has_sound = contains_any(name_text, ["音が鳴る", "音の鳴る", "音入り"])
+        return "" if has_blocks and has_sound else "sound_blocks_identity_missing"
+    if normalized_type == "magnetic_blocks":
+        has_blocks = contains_any(name_text, ["ブロック", "積み木", "つみき"])
+        has_magnet = contains_any(name_text, ["マグネット", "磁石", "磁気"])
+        return "" if has_blocks and has_magnet else "magnetic_blocks_identity_missing"
+    if normalized_type == "wooden_blocks":
+        has_blocks = contains_any(name_text, ["積み木", "つみき"])
+        has_wood = contains_any(name_text, ["木製", "木の", "ウッド"])
+        return "" if has_blocks and has_wood else "wooden_blocks_identity_missing"
+    terms = ROOM_PRODUCT_NAME_IDENTITY_TERMS.get(normalized_type, [])
+    return "" if contains_any(name_text, terms) else "product_type_not_grounded_in_name"
 
 
 def classify_room_product_type(product: Product) -> str:
