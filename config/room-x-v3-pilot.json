@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "policy_version": "x-demand-proof-v3-20261204",
+  "status": "pilot_not_authorized_for_publication",
+  "audience": {
+    "profile_id": "x-2-to-5-v1",
+    "min_age": 2,
+    "max_age": 5,
+    "positioning": "2〜5歳の登園・お出かけ・おうち遊びを、公開仕様と市場データで比較する調査型アカウント",
+    "experience_rule": "本人または家族の実使用証拠がない内容を体験談として書かない"
+  },
+  "selection_gate": {
+    "minimum_total_score": 20,
+    "dimensions": [
+      "pain_urgency",
+      "pain_frequency",
+      "audience_fit",
+      "visual_proof",
+      "market_demand"
+    ],
+    "minimum_market_signals": 2,
+    "required_market_signals": [
+      "current_marketplace_ranking_or_review_depth",
+      "relevant_high_engagement_x_example"
+    ]
+  },
+  "content_mix_recommendation": {
+    "problem_solution_proof": 3,
+    "buy_before_comparison": 2,
+    "promotion": 2,
+    "period": "weekly",
+    "requires_ceo_approval_before_activation": true
+  },
+  "visual_system": {
+    "canvas": {"width": 1600, "height": 900},
+    "headline_max_japanese_chars": 22,
+    "minimum_headline_px": 56,
+    "maximum_body_lines": 4,
+    "exact_text_overlay": true,
+    "generated_text_in_background_forbidden": true,
+    "synthetic_scene_label": "再現イメージ",
+    "minimum_contrast_ratio": 4.5
+  },
+  "pilot_posts": [
+    {
+      "post_id": "proof-01-nursery-print",
+      "lane": "problem_solution_proof",
+      "theme": "園プリント整理",
+      "product_type": "non_commercial",
+      "hook": "「期限は書いたのに、出し忘れた」を防ぐ。",
+      "body": [
+        "園プリントは、未確認／要対応／保管の3つへ。",
+        "カレンダーへ転記しても、提出が終わるまでは「要対応」から動かしません。",
+        "新しい収納を買わなくても、封筒3枚で始められます。"
+      ],
+      "question": "忘れやすいのは「記入前」と「提出前」、どちらですか？",
+      "visual_path": "assets/x-v3/pilots/nursery-print-3way.png",
+      "background_path": "assets/x-v3/backgrounds/nursery-print-before-after.png",
+      "alt_text": "左は園のプリントが散らばった状態、右は未確認・要対応・保管の3つのトレーに分けた再現イメージ。",
+      "score": {"pain_urgency": 5, "pain_frequency": 5, "audience_fit": 5, "visual_proof": 5, "market_demand": 4, "total": 24},
+      "research_urls": [
+        "https://x.com/kopandababy/status/2014554410136043625",
+        "https://x.com/kopandababy/status/2030960434065596561"
+      ],
+      "promotion_eligible": false
+    },
+    {
+      "post_id": "compare-01-portable-toilet-seat",
+      "lane": "buy_before_comparison",
+      "theme": "外出先の補助便座",
+      "product_type": "toilet_training",
+      "hook": "公園のトイレで毎回ためらうなら、便座は「家用」と「持ち歩き用」を分けて比較。",
+      "body": [
+        "持ち歩き用は、畳んだサイズ・ずれにくい固定方法・丸洗いできる範囲を確認。",
+        "家での安定感と、外出時の携帯性は同じ基準で選ばない方が比較しやすくなります。"
+      ],
+      "question": "外出先のトイレでいちばん困るのは、座面・高さ・荷物のどれですか？",
+      "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
+      "research_urls": [
+        "https://ranking.rakuten.co.jp/daily/200820/",
+        "https://x.com/urara_30life/status/1994152020555780547"
+      ],
+      "promotion_eligible": false,
+      "promotion_block_reason": "current_publication_policy_requires_product_type_review"
+    },
+    {
+      "post_id": "compare-02-kids-camera",
+      "lane": "buy_before_comparison",
+      "theme": "キッズカメラ",
+      "product_type": "kids_camera",
+      "hook": "3〜5歳のキッズカメラ、画素数より先に見る3つ。",
+      "body": [
+        "ゲームをロックできるか。首から下げた時に重すぎないか。写真を親の端末へ移す方法が分かるか。",
+        "数字の大きさより、毎回の使い方で困らない仕様を先に比べます。"
+      ],
+      "question": "子ども用カメラで優先したいのは、軽さ・操作・ゲームなしのどれですか？",
+      "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
+      "research_urls": [
+        "https://ranking.rakuten.co.jp/realtime/567739/",
+        "https://ranking.rakuten.co.jp/keyword/childrens_camera/"
+      ],
+      "promotion_eligible": true,
+      "promotion_requires": ["room_posted_binding", "exact_product_spec_evidence", "paid_partnership_label"]
+    },
+    {
+      "post_id": "compare-03-name-labels",
+      "lane": "buy_before_comparison",
+      "theme": "入園準備のお名前付け",
+      "product_type": "nursery_label",
+      "hook": "入園準備のお名前付け、先に数えるのは「枚数」より素材。",
+      "body": [
+        "服のタグ・布・プラスチックでは、合う貼り方が違います。",
+        "必要数を一括で買う前に、よく使う3素材で洗濯・水濡れ・貼り直しを比べます。"
+      ],
+      "question": "お名前付けでいちばん手間なのは、服・靴・食器のどれですか？",
+      "score": {"pain_urgency": 5, "pain_frequency": 5, "audience_fit": 5, "visual_proof": 4, "market_demand": 5, "total": 24},
+      "research_urls": [
+        "https://ranking.rakuten.co.jp/daily/562991/",
+        "https://ranking.rakuten.co.jp/weekly/563310/"
+      ],
+      "promotion_eligible": false,
+      "promotion_block_reason": "current_publication_policy_requires_product_type_review"
+    },
+    {
+      "post_id": "proof-02-rainy-nursery",
+      "lane": "problem_solution_proof",
+      "theme": "雨の日の通園",
+      "product_type": "kids_rainwear",
+      "hook": "雨の日の通園、濡れるより困るのは「脱いだ後」。",
+      "body": [
+        "収納袋・園で掛ける場所・帰宅後に干す場所を先に決めます。",
+        "レインウェアは見た目だけでなく、リュック対応と収納袋の扱いやすさまで比較。"
+      ],
+      "question": "雨の日に忘れやすいのは、袋・着替え・タオルのどれですか？",
+      "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 4, "total": 22},
+      "research_urls": [
+        "https://ranking.rakuten.co.jp/daily/205147/",
+        "https://x.com/hqtksmki/status/2038970924754710806"
+      ],
+      "promotion_eligible": false,
+      "promotion_block_reason": "current_publication_policy_requires_product_type_review"
+    }
+  ]
+}

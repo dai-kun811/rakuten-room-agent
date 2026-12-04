@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "policy_version": "x-demand-proof-v3-20261204",
+  "post_id": "proof-01-nursery-print",
+  "status": "pilot_not_authorized_for_publication",
+  "output_path": "assets/x-v3/pilots/nursery-print-3way.png",
+  "width": 1600,
+  "height": 900,
+  "alt_text": "左は園のプリントが散らばった状態、右は未確認・要対応・保管の3つのトレーに分けた再現イメージ。",
+  "exact_copy": {
+    "headline": "「書いたのに未提出」を防ぐ",
+    "subhead": "未確認 → 要対応 → 保管。提出が済むまでは真ん中から動かさない。",
+    "labels": [
+      "未確認",
+      "要対応",
+      "保管"
+    ],
+    "note": "買い足さず、封筒3枚からでも始められます"
+  },
+  "provenance": {
+    "background_path": "assets/x-v3/backgrounds/nursery-print-before-after.png",
+    "background_sha256": "92a5501fd5332316ca7a7d28228c3e084eadcdd3d17711210e345db34345ca08",
+    "generated_scene_label": "再現イメージ",
+    "output_sha256": "ba6e27be9cc33cc1660fa86640f14bb246183cff1d9c46e096f31f1f96f44f0e"
+  }
+}
