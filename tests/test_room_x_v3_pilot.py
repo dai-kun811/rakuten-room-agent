@@ -107,6 +107,21 @@ class RoomXV3PilotTest(unittest.TestCase):
         self.assertEqual(manifest["exact_copy"]["headline"], "「書いたのに未提出」を防ぐ")
         self.assertFalse(manifest["provenance"]["generated_text_in_background"])
 
+    def test_primary_pilot_uses_reviewed_copy_and_no_hashtag(self) -> None:
+        post = next(
+            item for item in self.config["pilot_posts"]
+            if item["post_id"] == "proof-01-nursery-print"
+        )
+        self.assertEqual(post["hashtags"], [])
+        self.assertIsNone(post["question"])
+        self.assertIn("次の行動", post["body"][0])
+        self.assertIn("封筒3枚", post["body"][-1])
+        self.assertEqual(
+            post["visual_path"],
+            "assets/x-v3/pilots/nursery-print-3way-premium-papa.png",
+        )
+        self.assertGreaterEqual(len(post["research_urls"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

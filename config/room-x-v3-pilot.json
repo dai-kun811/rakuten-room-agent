@@ -47,20 +47,26 @@
       "lane": "problem_solution_proof",
       "theme": "園プリント整理",
       "product_type": "non_commercial",
-      "hook": "「期限は書いたのに、出し忘れた」を防ぐ。",
+      "hook": "「期限は書いたのに、出し忘れた」を防ぐなら。",
       "body": [
-        "園プリントは、未確認／要対応／保管の3つへ。",
-        "カレンダーへ転記しても、提出が終わるまでは「要対応」から動かしません。",
-        "新しい収納を買わなくても、封筒3枚で始められます。"
+        "園プリントは、日付ではなく「次の行動」で3つに分けます。",
+        "①未確認 ②要対応（記入・支払い・提出） ③保管",
+        "カレンダーに書いても、提出が終わるまでは②のまま。",
+        "買い足し不要。封筒3枚でも始められます。"
       ],
-      "question": "忘れやすいのは「記入前」と「提出前」、どちらですか？",
-      "visual_path": "assets/x-v3/pilots/nursery-print-3way.png",
-      "background_path": "assets/x-v3/backgrounds/nursery-print-before-after.png",
-      "alt_text": "左は園のプリントが散らばった状態、右は未確認・要対応・保管の3つのトレーに分けた再現イメージ。",
+      "question": null,
+      "hashtags": [],
+      "hashtag_decision": "primary pilot uses no hashtag: three high-engagement parenting benchmarks used zero hashtags; keep one clear message and natural search keywords in copy",
+      "visual_path": "assets/x-v3/pilots/nursery-print-3way-premium-papa.png",
+      "background_path": "assets/x-v3/backgrounds/nursery-print-premium-papa.png",
+      "alt_text": "左は園プリントを探して困る父親、右は子どもと一緒に未確認・要対応・保管の3つへ分けて安心する場面のイラスト。",
       "score": {"pain_urgency": 5, "pain_frequency": 5, "audience_fit": 5, "visual_proof": 5, "market_demand": 4, "total": 24},
       "research_urls": [
         "https://x.com/kopandababy/status/2014554410136043625",
-        "https://x.com/kopandababy/status/2030960434065596561"
+        "https://x.com/kopandababy/status/2030960434065596561",
+        "https://x.com/mokomokonaaaaaa/status/2072982697635692930",
+        "https://x.com/urara_30life/status/1994152020555780547",
+        "https://business.x.com/en/basics/get-your-business-started-with-x"
       ],
       "promotion_eligible": false
     },

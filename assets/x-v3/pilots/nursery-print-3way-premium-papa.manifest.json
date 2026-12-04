@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "post_id": "proof-01-nursery-print",
   "design_role": "professional_art_director",
   "visual_mode": "premium_editorial_gouache_papa",
   "speaker_identity": "4歳前後の子を育てる父親",
@@ -8,10 +9,16 @@
   "output_path": "assets\\x-v3\\pilots\\nursery-print-3way-premium-papa.png",
   "width": 1600,
   "height": 900,
-  "status": "designer_candidate_not_published",
+  "status": "pilot_not_authorized_for_publication",
+  "alt_text": "左は園プリントを探して困る父親、右は子どもと一緒に未確認・要対応・保管の3つへ分けて安心する場面のイラスト。",
   "exact_copy": {
     "headline": "「書いたのに未提出」を防ぐ",
     "route": "未確認 → 要対応 → 保管",
+    "labels": [
+      "未確認",
+      "要対応",
+      "保管"
+    ],
     "stages": [
       "未確認｜まずここ",
       "要対応｜記入・提出",
