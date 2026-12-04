@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "design_role": "professional_art_director",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "speaker_identity": "4歳前後の子を育てる父親",
+  "audience": "2〜5歳児の登園準備・提出物を管理する忙しい保護者",
+  "objective": "上質な親近感、1秒理解、保存して再現できる実用性",
+  "output_path": "assets\\x-v3\\pilots\\nursery-print-3way-premium-papa.png",
+  "width": 1600,
+  "height": 900,
+  "status": "designer_candidate_not_published",
+  "exact_copy": {
+    "headline": "「書いたのに未提出」を防ぐ",
+    "route": "未確認 → 要対応 → 保管",
+    "stages": [
+      "未確認｜まずここ",
+      "要対応｜記入・提出",
+      "保管｜終わったら"
+    ],
+    "note": "買い足し不要。封筒3枚でも始められます"
+  },
+  "design_system": {
+    "palette": [
+      "warm cream",
+      "terracotta",
+      "muted mustard",
+      "sage",
+      "dusty blue-gray",
+      "warm brown"
+    ],
+    "headline_font": "BIZ UDP明朝 Medium",
+    "body_font": "BIZ UDPゴシック",
+    "medium": "gouache and colored pencil on textured paper",
+    "avoid": [
+      "clip art",
+      "flat corporate vector",
+      "uniform heavy outline",
+      "template look"
+    ]
+  },
+  "provenance": {
+    "generation_mode": "built-in image_gen",
+    "persona": "papa",
+    "background_path": "assets\\x-v3\\backgrounds\\nursery-print-premium-papa.png",
+    "background_sha256": "13bff04c85bc6a8dd3701ac4c324d63ff6445d97b0f012184813bcb983188418",
+    "renderer": "scripts/build-room-x-v3-premium-illustrated.ps1",
+    "output_sha256": "cfab137c0ffc9cfffda3a5c75348eaa6a6439f6842e2ae514c584de581668ded",
+    "generated_text_in_background": false
+  }
+}

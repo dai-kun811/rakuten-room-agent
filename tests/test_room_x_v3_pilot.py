@@ -93,6 +93,20 @@ class RoomXV3PilotTest(unittest.TestCase):
         self.assertEqual(manifest["style"], "pop")
         self.assertEqual(manifest["exact_copy"]["labels"], ["未確認", "要対応", "保管"])
 
+    def test_premium_papa_variant_matches_speaker_identity(self) -> None:
+        image_path = ROOT / "assets" / "x-v3" / "pilots" / "nursery-print-3way-premium-papa.png"
+        manifest_path = image_path.with_suffix(".manifest.json")
+        background_path = ROOT / "assets" / "x-v3" / "backgrounds" / "nursery-print-premium-papa.png"
+        self.assertTrue(background_path.is_file())
+        self.assertTrue(image_path.is_file())
+        self.assertEqual(png_dimensions(image_path), (1600, 900))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        self.assertEqual(manifest["visual_mode"], "premium_editorial_gouache_papa")
+        self.assertEqual(manifest["speaker_identity"], "4歳前後の子を育てる父親")
+        self.assertEqual(manifest["provenance"]["persona"], "papa")
+        self.assertEqual(manifest["exact_copy"]["headline"], "「書いたのに未提出」を防ぐ")
+        self.assertFalse(manifest["provenance"]["generated_text_in_background"])
+
 
 if __name__ == "__main__":
     unittest.main()
