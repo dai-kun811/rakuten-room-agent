@@ -5,12 +5,18 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
 from room_x_api import DpapiTokenStore, XApiClient, XApiError, XPostResultUncertain
-from room_x_content_planner import XContentPlanError, _plan_id, _require_plan_integrity
+from room_x_content_planner import (
+    ACTIVE_CONTENT_POLICY_VERSION,
+    XContentPlanError,
+    _plan_id,
+    _require_plan_integrity,
+)
 from room_growth_metrics import GrowthMetricsError, record_x_publication
 from room_operation_contract import JST
 from room_x_governance import (
@@ -68,11 +74,37 @@ def _validate_document(
         raise XPublishError("document plan date is invalid") from exc
     if plan_date != today:
         raise XPublishError("only today's scheduled X document can be published")
+    if publication_policy.get("active_content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
+        raise XPublishError("tracked X content policy is missing or obsolete")
+    if document.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
+        raise XPublishError("legacy X content is blocked from publication")
     kind = str(document.get("content_kind", ""))
     text = str(document.get("copy", "")).strip()
     if not text:
         raise XPublishError("document copy is empty")
     if kind == "promotion":
+        if publication_policy.get("promotion_release_mode") == (
+            "hold_until_product_specific_v3_copy_and_visual_are_reviewed"
+        ):
+            raise XPublishError(
+                "promotion is held until product-specific v3 copy and visual are reviewed"
+            )
+        creative = document.get("promotion_creative_review")
+        if not isinstance(creative, Mapping) or not (
+            creative.get("policy_version") == ACTIVE_CONTENT_POLICY_VERSION
+            and creative.get("status") == "approved"
+            and creative.get("professional_designer_reviewed") is True
+        ):
+            raise XPublishError("promotion lacks a product-specific v3 creative review")
+        expected_visual_hash = str(creative.get("visual_sha256", "")).lower()
+        if media_path is None or not re.fullmatch(r"[0-9a-f]{64}", expected_visual_hash):
+            raise XPublishError("promotion requires its reviewed v3 visual")
+        try:
+            actual_visual_hash = hashlib.sha256(Path(media_path).read_bytes()).hexdigest()
+        except OSError as exc:
+            raise XPublishError("promotion reviewed v3 visual cannot be read") from exc
+        if actual_visual_hash != expected_visual_hash:
+            raise XPublishError("promotion reviewed v3 visual hash does not match")
         claimed_release_id = str(document.get("release_id", ""))
         release_payload = dict(document)
         release_payload.pop("release_id", None)
@@ -91,8 +123,6 @@ def _validate_document(
             raise XPublishError("promotion release product evidence does not match")
         if document.get("requires_paid_partnership_label") is not True or "#PR" not in text:
             raise XPublishError("promotion requires #PR and Paid Partnership disclosure")
-        if media_path is not None:
-            raise XPublishError("promotion does not accept an unreviewed media attachment")
         try:
             validate_promotion_binding(binding, publication_policy)
         except XGovernanceError as exc:
@@ -164,7 +194,7 @@ def publish_document(
 
     media_ids: tuple[str, ...] = ()
     try:
-        if kind == "helpful":
+        if media_path is not None:
             media_id = client.upload_image(access_token, Path(media_path))
             media_ids = (media_id,)
             claim["state"] = "media_uploaded"

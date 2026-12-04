@@ -1,7 +1,8 @@
 {
   "version": 1,
   "policy_version": "x-demand-proof-v3-20261204",
-  "status": "pilot_not_authorized_for_publication",
+  "status": "active_for_future_generation",
+  "activated_by_user_on": "2026-12-04",
   "audience": {
     "profile_id": "x-2-to-5-v1",
     "min_age": 2,
@@ -29,7 +30,7 @@
     "buy_before_comparison": 2,
     "promotion": 2,
     "period": "weekly",
-    "requires_ceo_approval_before_activation": true
+    "requires_ceo_approval_before_activation": false
   },
   "visual_system": {
     "canvas": {"width": 1600, "height": 900},

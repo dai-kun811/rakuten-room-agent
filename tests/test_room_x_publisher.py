@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from datetime import date
 from pathlib import Path
 import sys
@@ -10,7 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from room_x_api import XPostResultUncertain
-from room_x_content_planner import plan_x_content, release_promotion
+from room_x_content_planner import _plan_id, plan_x_content, release_promotion
 from room_x_publisher import XPublishError, publish_document
 from room_x_governance import load_publication_policy
 
@@ -18,6 +19,11 @@ from room_x_governance import load_publication_policy
 POLICY = load_publication_policy(
     Path(__file__).resolve().parents[1] / "config" / "room-x-publication-policy.json"
 )
+TEST_PROMOTION_POLICY = {
+    **POLICY,
+    "promotion_release_mode": "test_reviewed_v3_packet",
+}
+PROMO_MEDIA_BYTES = b"reviewed-v3-promotion-visual"
 
 
 class FakeClient:
@@ -64,7 +70,7 @@ def promotion_document(day: date) -> dict[str, object]:
             ],
         }
     )
-    return release_promotion(
+    document = release_promotion(
         plan,
         {
             "status": "posted",
@@ -82,6 +88,22 @@ def promotion_document(day: date) -> dict[str, object]:
             "plan_id": plan["plan_id"],
         },
     )
+    document["promotion_creative_review"] = {
+        "policy_version": "x-demand-proof-v3-20261204",
+        "status": "approved",
+        "professional_designer_reviewed": True,
+        "visual_sha256": hashlib.sha256(PROMO_MEDIA_BYTES).hexdigest(),
+    }
+    payload = dict(document)
+    payload.pop("release_id", None)
+    document["release_id"] = _plan_id(payload)
+    return document
+
+
+def promotion_visual(root: Path) -> Path:
+    path = root / "promotion.png"
+    path.write_bytes(PROMO_MEDIA_BYTES)
+    return path
 
 
 def helpful_document(day: date) -> dict[str, object]:
@@ -94,19 +116,25 @@ def helpful_document(day: date) -> dict[str, object]:
             "helpful_cards": [
                 {
                     "card_id": "friday-1",
-                    "pattern_id": "before_after_setup_v1",
+                    "pattern_id": "demand_proof_v3",
                     "hook": "朝の準備を一か所にまとめる工夫",
                     "points": ["前夜に袋を置く", "使った物を同じ場所へ戻す"],
                     "caution": "家庭の動線に合わせて無理なく調整してください。",
-                    "question": "朝いちばん探しがちな物は何ですか？",
-                    "source_urls": ["https://example.org/source"],
+                    "question": None,
+                    "hashtags": [],
+                    "source_urls": ["https://example.org/source", "https://example.org/benchmark"],
+                    "audience_profile_id": "x-2-to-5-v1",
+                    "score": {"total": 24},
+                    "alt_text": "父親と子どもが朝の持ち物を一か所にまとめるイラスト。",
                     "claims_reviewed": True,
                     "original_visual_ready": True,
                     "quality_approval": {
-                        "policy_version": "x-helpful-v2-20261117",
+                        "policy_version": "x-demand-proof-v3-20261204",
                         "status": "approved",
-                        "reviewed_at": "2026-11-17",
+                        "reviewed_at": "2026-12-04",
                         "visual_sha256": "a" * 64,
+                        "professional_designer_reviewed": True,
+                        "visual_mode": "premium_editorial_gouache_papa",
                     },
                 }
             ],
@@ -115,26 +143,21 @@ def helpful_document(day: date) -> dict[str, object]:
 
 
 class RoomXPublisherTest(unittest.TestCase):
-    def test_promotion_forces_paid_partnership_and_has_no_media(self) -> None:
+    def test_production_policy_holds_promotion_until_v3_visual_review(self) -> None:
         day = date(2026, 11, 14)  # Saturday
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             client = FakeClient()
-            result = publish_document(
-                promotion_document(day),
-                state_dir=Path(temporary),
-                client=client,
-                access_token="secret",
-                today=day,
-                publication_policy=POLICY,
-            )
-            content_files = list(
-                (Path(temporary) / "growth-metrics" / "contents").glob("*.json")
-            )
-        self.assertEqual(result["status"], "posted")
-        self.assertEqual(result["measurement_registry_status"], "created")
-        self.assertEqual(len(content_files), 1)
-        self.assertTrue(client.posts[0]["paid_partnership"])
-        self.assertEqual(client.posts[0]["media_ids"], ())
+            with self.assertRaisesRegex(XPublishError, "held until product-specific"):
+                publish_document(
+                    promotion_document(day),
+                    state_dir=Path(temporary),
+                    client=client,
+                    access_token="secret",
+                    today=day,
+                    publication_policy=POLICY,
+                    media_path=promotion_visual(Path(temporary)),
+                )
+        self.assertEqual(client.posts, [])
 
     def test_helpful_post_requires_and_uploads_reviewed_visual(self) -> None:
         day = date(2026, 11, 13)  # Friday
@@ -160,13 +183,15 @@ class RoomXPublisherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             state = Path(temporary)
             first_client = FakeClient()
+            media = promotion_visual(state)
             publish_document(
                 promotion_document(day),
                 state_dir=state,
                 client=first_client,
                 access_token="secret",
                 today=day,
-                publication_policy=POLICY,
+                publication_policy=TEST_PROMOTION_POLICY,
+                media_path=media,
             )
             second_client = FakeClient()
             result = publish_document(
@@ -175,7 +200,8 @@ class RoomXPublisherTest(unittest.TestCase):
                 client=second_client,
                 access_token="secret",
                 today=day,
-                publication_policy=POLICY,
+                publication_policy=TEST_PROMOTION_POLICY,
+                media_path=media,
             )
         self.assertEqual(result["status"], "already_posted")
         self.assertEqual(second_client.posts, [])
@@ -184,6 +210,7 @@ class RoomXPublisherTest(unittest.TestCase):
         day = date(2026, 11, 14)
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             state = Path(temporary)
+            media = promotion_visual(state)
             with self.assertRaisesRegex(XPublishError, "uncertain"):
                 publish_document(
                     promotion_document(day),
@@ -191,7 +218,8 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(uncertain=True),
                     access_token="secret",
                     today=day,
-                    publication_policy=POLICY,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=media,
                 )
             with self.assertRaisesRegex(XPublishError, "user verification"):
                 publish_document(
@@ -200,7 +228,8 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=day,
-                    publication_policy=POLICY,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=media,
                 )
             self.assertEqual(len(list((state / "uncertain").glob("*.json"))), 1)
 
@@ -208,6 +237,7 @@ class RoomXPublisherTest(unittest.TestCase):
         scheduled = date(2026, 11, 14)
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             state = Path(temporary)
+            media = promotion_visual(state)
             with self.assertRaisesRegex(XPublishError, "today"):
                 publish_document(
                     promotion_document(scheduled),
@@ -215,7 +245,8 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=date(2026, 11, 15),
-                    publication_policy=POLICY,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=media,
                 )
             self.assertFalse((state / "claims").exists())
 
@@ -225,6 +256,7 @@ class RoomXPublisherTest(unittest.TestCase):
         document["copy"] = "差し替えられた本文 #PR"
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             state = Path(temporary)
+            media = promotion_visual(state)
             with self.assertRaisesRegex(XPublishError, "integrity"):
                 publish_document(
                     document,
@@ -232,7 +264,8 @@ class RoomXPublisherTest(unittest.TestCase):
                     client=FakeClient(),
                     access_token="secret",
                     today=day,
-                    publication_policy=POLICY,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=media,
                 )
             self.assertFalse((state / "claims").exists())
 

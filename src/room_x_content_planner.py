@@ -17,20 +17,21 @@ from urllib.parse import urlparse
 
 SLOTS = ("morning", "noon", "evening")
 SLOT_ORDER = {slot: index for index, slot in enumerate(SLOTS)}
-PROMO_WEEKDAYS = {1, 3, 5}  # Tuesday, Thursday, Saturday
+ACTIVE_CONTENT_POLICY_VERSION = "x-demand-proof-v3-20261204"
+AUDIENCE_PROFILE_ID = "x-2-to-5-v1"
+PROMO_WEEKDAYS = {1, 5}  # Tuesday, Saturday: five helpful / two promotion days.
 HELPFUL_PATTERNS = (
-    "micro_hack_v1",
-    "saveable_checklist_v1",
-    "before_after_setup_v1",
-    "conversation_prompt_v1",
+    "demand_proof_v3",
+    "buy_before_comparison_v3",
 )
 HELPFUL_PATTERN_BY_WEEKDAY = {
-    0: "micro_hack_v1",            # Monday
-    2: "saveable_checklist_v1",    # Wednesday
-    4: "before_after_setup_v1",    # Friday
-    6: "conversation_prompt_v1",   # Sunday
+    0: "demand_proof_v3",
+    2: "demand_proof_v3",
+    3: "buy_before_comparison_v3",
+    4: "demand_proof_v3",
+    6: "buy_before_comparison_v3",
 }
-HELPFUL_QUALITY_POLICY_VERSION = "x-helpful-v2-20261117"
+HELPFUL_QUALITY_POLICY_VERSION = ACTIVE_CONTENT_POLICY_VERSION
 MIN_PROMO_QUALITY = 85
 MAX_X_TEXT_LENGTH = 280
 FORBIDDEN_CLAIMS = (
@@ -83,13 +84,19 @@ class HelpfulCard:
     points: tuple[str, ...]
     caution: str
     question: str
+    hashtags: tuple[str, ...]
     source_urls: tuple[str, ...]
+    audience_profile_id: str
+    demand_score: int
     claims_reviewed: bool
     original_visual_ready: bool
     creative_policy_version: str
     creative_review_status: str
     creative_reviewed_at: str
     visual_sha256: str
+    professional_designer_reviewed: bool
+    visual_mode: str
+    alt_text: str
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -176,12 +183,12 @@ def _helpful_card(value: Mapping[str, Any]) -> HelpfulCard:
     if pattern_id not in HELPFUL_PATTERNS:
         raise XContentPlanError("helpful pattern is invalid")
     points = value.get("points")
-    if not isinstance(points, list) or not 2 <= len(points) <= 3:
-        raise XContentPlanError("helpful points must contain two or three items")
+    if not isinstance(points, list) or not 2 <= len(points) <= 4:
+        raise XContentPlanError("helpful points must contain two to four items")
     cleaned_points = tuple(_text(item, "helpful point") for item in points)
     source_urls = value.get("source_urls")
-    if not isinstance(source_urls, list) or not source_urls:
-        raise XContentPlanError("helpful source_urls must not be empty")
+    if not isinstance(source_urls, list) or len(source_urls) < 2:
+        raise XContentPlanError("helpful source_urls must contain market and engagement evidence")
     sources = tuple(_https_url(item, "helpful source URL") for item in source_urls)
     approval = value.get("quality_approval")
     if not isinstance(approval, Mapping):
@@ -196,6 +203,8 @@ def _helpful_card(value: Mapping[str, Any]) -> HelpfulCard:
         approval.get("reviewed_at"), "creative reviewed_at"
     )
     visual_sha256 = _text(approval.get("visual_sha256"), "visual_sha256").lower()
+    professional_designer_reviewed = approval.get("professional_designer_reviewed") is True
+    visual_mode = _text(approval.get("visual_mode"), "visual_mode")
     if creative_policy_version != HELPFUL_QUALITY_POLICY_VERSION:
         raise XContentPlanError("helpful card quality approval uses an obsolete policy")
     if creative_review_status != "approved":
@@ -204,47 +213,81 @@ def _helpful_card(value: Mapping[str, Any]) -> HelpfulCard:
         reviewed_on = date.fromisoformat(creative_reviewed_at)
     except ValueError as exc:
         raise XContentPlanError("creative reviewed_at must be an ISO date") from exc
-    if reviewed_on < date(2026, 11, 17):
+    if reviewed_on < date(2026, 12, 4):
         raise XContentPlanError("helpful card creative review predates the current policy")
     if not re.fullmatch(r"[0-9a-f]{64}", visual_sha256):
         raise XContentPlanError("visual_sha256 must be a SHA-256 digest")
+    question = str(value.get("question") or "").strip()
+    caution = str(value.get("caution") or "").strip()
+    raw_hashtags = value.get("hashtags", [])
+    if (
+        not isinstance(raw_hashtags, list)
+        or len(raw_hashtags) > 1
+        or any(not re.fullmatch(r"#[^\s#]+", str(item).strip()) for item in raw_hashtags)
+    ):
+        raise XContentPlanError("helpful hashtags must contain zero or one valid tag")
+    hashtags = tuple(str(item).strip() for item in raw_hashtags)
+    audience_profile_id = _text(value.get("audience_profile_id"), "audience_profile_id")
+    if audience_profile_id != AUDIENCE_PROFILE_ID:
+        raise XContentPlanError("helpful card uses the wrong audience profile")
+    score = value.get("score")
+    if not isinstance(score, Mapping):
+        raise XContentPlanError("helpful card demand score is missing")
+    demand_score = score.get("total")
+    if isinstance(demand_score, bool) or not isinstance(demand_score, int) or demand_score < 20:
+        raise XContentPlanError("helpful card does not pass the demand score gate")
+    alt_text = _text(value.get("alt_text"), "alt_text")
     card = HelpfulCard(
         card_id=_text(value.get("card_id"), "card_id"),
         pattern_id=pattern_id,
         hook=_text(value.get("hook"), "hook"),
         points=cleaned_points,
-        caution=_text(value.get("caution"), "caution"),
-        question=_text(value.get("question"), "question"),
+        caution=caution,
+        question=question,
+        hashtags=hashtags,
         source_urls=sources,
+        audience_profile_id=audience_profile_id,
+        demand_score=demand_score,
         claims_reviewed=value.get("claims_reviewed") is True,
         original_visual_ready=value.get("original_visual_ready") is True,
         creative_policy_version=creative_policy_version,
         creative_review_status=creative_review_status,
         creative_reviewed_at=creative_reviewed_at,
         visual_sha256=visual_sha256,
+        professional_designer_reviewed=professional_designer_reviewed,
+        visual_mode=visual_mode,
+        alt_text=alt_text,
     )
     if not card.claims_reviewed:
         raise XContentPlanError("helpful claims must be reviewed")
     if not card.original_visual_ready:
         raise XContentPlanError("an original helpful visual is required")
-    combined = "\n".join((card.hook, *card.points, card.caution, card.question))
+    if not card.professional_designer_reviewed:
+        raise XContentPlanError("helpful visual requires professional designer review")
+    if card.visual_mode != "premium_editorial_gouache_papa":
+        raise XContentPlanError("helpful visual does not use the approved premium mode")
+    combined = "\n".join(
+        item for item in (card.hook, *card.points, card.caution, card.question, *card.hashtags) if item
+    )
     if any(token in combined for token in FORBIDDEN_CLAIMS):
         raise XContentPlanError("helpful card contains a forbidden claim")
     if "#PR" in combined or "http://" in combined or "https://" in combined:
         raise XContentPlanError("helpful copy must not contain promotion or links")
-    if not card.question.endswith(("？", "?")):
-        raise XContentPlanError("helpful card must end with one clear question")
-    if sum(combined.count(mark) for mark in ("？", "?")) != 1:
-        raise XContentPlanError("helpful card must contain exactly one question")
+    if card.question and not card.question.endswith(("？", "?")):
+        raise XContentPlanError("helpful question must be complete when used")
+    if sum(combined.count(mark) for mark in ("？", "?")) > 1:
+        raise XContentPlanError("helpful card may contain at most one question")
     return card
 
 
 def render_helpful_copy(card: HelpfulCard) -> str:
-    bullets = "\n".join(f"・{point}" for point in card.points)
-    text = (
-        f"{card.hook}\n\n{bullets}\n\n"
-        f"{card.caution}\n\n{card.question}\n#育児の工夫"
-    )
+    sections = [card.hook, *card.points]
+    if card.caution:
+        sections.append(card.caution)
+    if card.question:
+        sections.append(card.question)
+    sections.extend(card.hashtags)
+    text = "\n".join(sections)
     if x_weighted_length(text) > MAX_X_TEXT_LENGTH:
         raise XContentPlanError("helpful copy exceeds the X text limit")
     return text
@@ -271,6 +314,7 @@ def _helpful_content_hash(card: HelpfulCard) -> str:
                 "points": card.points,
                 "caution": card.caution,
                 "question": card.question,
+                "hashtags": card.hashtags,
             }
         )
     )
@@ -361,9 +405,10 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         )
         plan: dict[str, Any] = {
             "version": 1,
+            "content_policy_version": ACTIVE_CONTENT_POLICY_VERSION,
             "plan_date": plan_date.isoformat(),
             "content_kind": "promotion",
-            "pattern_id": "existing_promotion_winning_pattern",
+            "pattern_id": "promotion_pending_v3_creative_review",
             "prepared_before_room_publication": True,
             "binding": binding,
             "release_gate": "matching_room_ledger_posted",
@@ -372,8 +417,12 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "requires_paid_partnership_label": True,
             "delivery": {
                 "automatic_publish": False,
-                "status": "official_x_connection_required",
-                "required_controls": ["paid_partnership_label"],
+                "status": "held_for_product_specific_v3_creative_review",
+                "required_controls": [
+                    "paid_partnership_label",
+                    "professional_designer_review",
+                    "reviewed_visual_sha256",
+                ],
             },
         }
     else:
@@ -388,15 +437,13 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(raw_recent_hashes, list):
             raise XContentPlanError("recent_helpful_content_hashes must be a list")
         recent_helpful_hashes = {str(item) for item in raw_recent_hashes}
-        expected_pattern = HELPFUL_PATTERN_BY_WEEKDAY[plan_date.weekday()]
         matching = sorted(
             (
                 item
                 for item in cards
-                if item.pattern_id == expected_pattern
-                and _helpful_content_hash(item) not in recent_helpful_hashes
+                if _helpful_content_hash(item) not in recent_helpful_hashes
             ),
-            key=lambda item: item.card_id,
+            key=lambda item: (-item.demand_score, item.card_id),
         )
         if not matching:
             raise XContentPlanError("no non-duplicate reviewed helpful card for the scheduled pattern")
@@ -404,6 +451,7 @@ def plan_x_content(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         helpful_content_hash = _helpful_content_hash(selected)
         plan = {
             "version": 1,
+            "content_policy_version": ACTIVE_CONTENT_POLICY_VERSION,
             "plan_date": plan_date.isoformat(),
             "content_kind": "helpful",
             "pattern_id": selected.pattern_id,
@@ -482,6 +530,7 @@ def release_promotion(
         raise XContentPlanError("released promotional copy exceeds the X text limit")
     release = {
         "version": 1,
+        "content_policy_version": plan.get("content_policy_version"),
         "plan_id": plan.get("plan_id"),
         "plan_date": plan.get("plan_date"),
         "content_kind": "promotion",

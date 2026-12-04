@@ -129,42 +129,29 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
                 monthly_budget_value="3.00",
             )
 
-    def test_reviewed_catalog_supplies_unique_visual_ready_cards_for_four_weeks(self) -> None:
+    def test_reviewed_catalog_contains_only_active_v3_professional_card(self) -> None:
         catalog = load_reviewed_helpful_cards()
-        for pattern in (
-            "micro_hack_v1",
-            "saveable_checklist_v1",
-            "before_after_setup_v1",
-            "conversation_prompt_v1",
-        ):
-            self.assertGreaterEqual(
-                sum(card["pattern_id"] == pattern for card in catalog["cards"]),
-                5,
-            )
-        recent_hashes: list[str] = []
-        start = date(2026, 11, 16)
-        planned = []
-        for offset in range(28):
-            day = start + timedelta(days=offset)
-            if day.weekday() not in {0, 2, 4, 6}:
-                continue
-            snapshot = {
-                "version": 1,
-                "plan_date": day.isoformat(),
-                "recent_promoted_product_ids": [],
-                "recent_helpful_content_hashes": list(recent_hashes),
-                "helpful_cards": catalog["cards"],
-            }
-            plan = plan_x_content(snapshot)
-            recent_hashes.append(plan["helpful_content_hash"])
-            planned.append(plan["card"]["card_id"])
-            self.assertLessEqual(x_weighted_length(plan["copy"]), 280)
-            source = next(
-                item for item in catalog["cards"] if item["card_id"] == plan["card"]["card_id"]
-            )
-            self.assertTrue(Path(source["visual_path"]).is_file())
-        self.assertEqual(len(planned), 16)
-        self.assertEqual(len(set(planned)), 16)
+        self.assertEqual(catalog["quality_policy_version"], "x-demand-proof-v3-20261204")
+        self.assertEqual(len(catalog["cards"]), 1)
+        card = catalog["cards"][0]
+        self.assertEqual(card["card_id"], "proof-01-nursery-print")
+        self.assertEqual(card["pattern_id"], "demand_proof_v3")
+        self.assertTrue(card["quality_approval"]["professional_designer_reviewed"])
+        self.assertEqual(card["hashtags"], [])
+        self.assertIsNone(card["question"])
+        snapshot = {
+            "version": 1,
+            "plan_date": "2026-12-04",
+            "recent_promoted_product_ids": [],
+            "recent_helpful_content_hashes": [],
+            "helpful_cards": catalog["cards"],
+        }
+        plan = plan_x_content(snapshot)
+        self.assertLessEqual(x_weighted_length(plan["copy"]), 280)
+        self.assertTrue(Path(card["visual_path"]).is_file())
+        snapshot["recent_helpful_content_hashes"] = [plan["helpful_content_hash"]]
+        with self.assertRaisesRegex(Exception, "no non-duplicate"):
+            plan_x_content(snapshot)
 
     def test_helpful_media_must_match_the_approved_sha256(self) -> None:
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:

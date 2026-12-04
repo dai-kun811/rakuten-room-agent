@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "room-x-v3-pilot.json"
+ACTIVE_CARDS_PATH = ROOT / "config" / "room-x-helpful-cards.json"
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -22,9 +23,10 @@ class RoomXV3PilotTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 
-    def test_pilot_is_not_authorized_for_publication(self) -> None:
-        self.assertEqual(self.config["status"], "pilot_not_authorized_for_publication")
-        self.assertTrue(
+    def test_v3_is_active_for_future_generation(self) -> None:
+        self.assertEqual(self.config["status"], "active_for_future_generation")
+        self.assertEqual(self.config["activated_by_user_on"], "2026-12-04")
+        self.assertFalse(
             self.config["content_mix_recommendation"]["requires_ceo_approval_before_activation"]
         )
 
@@ -79,7 +81,7 @@ class RoomXV3PilotTest(unittest.TestCase):
         self.assertEqual(png_dimensions(image_path), (1600, 900))
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
         self.assertEqual(manifest["post_id"], post["post_id"])
-        self.assertEqual(manifest["status"], "pilot_not_authorized_for_publication")
+        self.assertEqual(manifest["status"], "approved_for_future_publication")
         self.assertEqual(manifest["alt_text"], post["alt_text"])
         self.assertEqual(manifest["exact_copy"]["labels"], ["未確認", "要対応", "保管"])
 
@@ -121,6 +123,22 @@ class RoomXV3PilotTest(unittest.TestCase):
             "assets/x-v3/pilots/nursery-print-3way-premium-papa.png",
         )
         self.assertGreaterEqual(len(post["research_urls"]), 5)
+
+    def test_active_catalog_matches_the_approved_primary_post(self) -> None:
+        post = next(
+            item for item in self.config["pilot_posts"]
+            if item["post_id"] == "proof-01-nursery-print"
+        )
+        catalog = json.loads(ACTIVE_CARDS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(catalog["content_policy_version"], self.config["policy_version"])
+        self.assertEqual(len(catalog["cards"]), 1)
+        card = catalog["cards"][0]
+        self.assertEqual(card["card_id"], post["post_id"])
+        self.assertEqual(card["hook"], post["hook"])
+        self.assertEqual(card["points"], post["body"])
+        self.assertEqual(card["hashtags"], post["hashtags"])
+        self.assertEqual(card["question"], post["question"])
+        self.assertEqual(card["visual_path"], post["visual_path"])
 
 
 if __name__ == "__main__":

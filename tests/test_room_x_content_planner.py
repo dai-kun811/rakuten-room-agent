@@ -33,15 +33,24 @@ def helpful_card(pattern_id: str, card_id: str = "card-1") -> dict:
         "hook": "朝の支度で、確認が増えすぎるときの3項目。",
         "points": ["持ち物を3つに分ける", "できた物を見えない側へ移す", "最後に親子で1回だけ確認する"],
         "caution": "年齢やその日の様子に合わせ、無理に続けない前提です。",
-        "question": "朝の支度で一番忘れやすい物は何ですか？",
-        "source_urls": ["https://example.org/parenting-source"],
+        "question": None,
+        "hashtags": [],
+        "source_urls": [
+            "https://example.org/parenting-source",
+            "https://example.org/engagement-source",
+        ],
+        "audience_profile_id": "x-2-to-5-v1",
+        "score": {"total": 24},
+        "alt_text": "親子で朝の持ち物を三つに分けているイラスト。",
         "claims_reviewed": True,
         "original_visual_ready": True,
         "quality_approval": {
-            "policy_version": "x-helpful-v2-20261117",
+            "policy_version": "x-demand-proof-v3-20261204",
             "status": "approved",
-            "reviewed_at": "2026-11-17",
+            "reviewed_at": "2026-12-04",
             "visual_sha256": "a" * 64,
+            "professional_designer_reviewed": True,
+            "visual_mode": "premium_editorial_gouache_papa",
         },
     }
 
@@ -73,7 +82,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
         plan = plan_x_content(
             {
                 "version": 1,
-                "plan_date": "2026-11-12",  # Thursday
+                "plan_date": "2026-11-14",  # Saturday
                 "recent_promoted_product_ids": [],
                 "room_candidates": [
                     candidate("noon", "noon-item", 99),
@@ -100,7 +109,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": ["c"],
                     "room_candidates": [bad_review, low_quality, recent],
                 }
@@ -112,7 +121,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": [],
                     "room_candidates": [missing_pr],
                 }
@@ -124,7 +133,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": [],
                     "room_candidates": [forbidden],
                 }
@@ -136,7 +145,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": [],
                     "room_candidates": [embedded_url],
                 }
@@ -146,7 +155,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": [],
                     "room_candidates": [
                         candidate("morning", "same"),
@@ -161,7 +170,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
             plan_x_content(
                 {
                     "version": 1,
-                    "plan_date": "2026-11-12",
+                    "plan_date": "2026-11-14",
                     "recent_promoted_product_ids": [],
                     "room_candidates": [overlong],
                 }
@@ -171,7 +180,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
         plan = plan_x_content(
             {
                 "version": 1,
-                "plan_date": "2026-11-12",
+                "plan_date": "2026-11-14",
                 "recent_promoted_product_ids": [],
                 "room_candidates": [candidate("morning", "abc")],
             }
@@ -191,7 +200,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
         plan = plan_x_content(
             {
                 "version": 1,
-                "plan_date": "2026-11-12",
+                "plan_date": "2026-11-14",
                 "recent_promoted_product_ids": [],
                 "room_candidates": [candidate("morning", "abc")],
             }
@@ -249,7 +258,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
         plan = plan_x_content(
             {
                 "version": 1,
-                "plan_date": "2026-11-12",
+                "plan_date": "2026-11-14",
                 "recent_promoted_product_ids": [],
                 "room_candidates": [
                     candidate("morning", "primary", 86),
@@ -286,9 +295,10 @@ class RoomXContentPlannerTest(unittest.TestCase):
         self.assertFalse(plan["contains_room_link"])
         self.assertNotIn("#PR", plan["copy"])
         self.assertNotIn("http", plan["copy"])
-        self.assertEqual(plan["copy"].count("？"), 1)
+        self.assertEqual(plan["copy"].count("？"), 0)
+        self.assertNotIn("#", plan["copy"])
 
-    def test_four_helpful_weekdays_use_four_distinct_patterns(self) -> None:
+    def test_helpful_days_use_only_v3_patterns(self) -> None:
         days = (date(2026, 11, 9), date(2026, 11, 11), date(2026, 11, 13), date(2026, 11, 15))
         observed = []
         for plan_day in days:
@@ -303,9 +313,12 @@ class RoomXContentPlannerTest(unittest.TestCase):
                 }
             )
             observed.append(plan["pattern_id"])
-        self.assertEqual(len(set(observed)), 4)
+        self.assertEqual(
+            set(observed),
+            {"demand_proof_v3", "buy_before_comparison_v3"},
+        )
 
-    def test_helpful_card_requires_sources_review_original_visual_and_one_question(self) -> None:
+    def test_helpful_card_requires_sources_review_and_professional_visual(self) -> None:
         plan_day = date(2026, 11, 11)
         expected = HELPFUL_PATTERN_BY_WEEKDAY[plan_day.weekday()]
         card = helpful_card(expected)
@@ -328,7 +341,23 @@ class RoomXContentPlannerTest(unittest.TestCase):
 
         broken = dict(card)
         broken["question"] = "何ですか？ いつですか？"
-        with self.assertRaisesRegex(XContentPlanError, "exactly one question"):
+        with self.assertRaisesRegex(XContentPlanError, "at most one question"):
+            plan_x_content(
+                {
+                    "version": 1,
+                    "plan_date": plan_day.isoformat(),
+                    "recent_promoted_product_ids": [],
+                    "recent_helpful_content_hashes": [],
+                    "helpful_cards": [broken],
+                }
+            )
+
+        broken = dict(card)
+        broken["quality_approval"] = {
+            **card["quality_approval"],
+            "professional_designer_reviewed": False,
+        }
+        with self.assertRaisesRegex(XContentPlanError, "professional designer"):
             plan_x_content(
                 {
                     "version": 1,
@@ -453,7 +482,7 @@ class RoomXContentPlannerTest(unittest.TestCase):
     def test_plan_is_deterministic(self) -> None:
         snapshot = {
             "version": 1,
-            "plan_date": "2026-11-12",
+            "plan_date": "2026-11-14",
             "recent_promoted_product_ids": [],
             "room_candidates": [candidate("morning", "abc")],
         }

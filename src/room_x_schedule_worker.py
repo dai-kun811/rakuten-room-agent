@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 from room_operation_contract import JST
 from room_x_api import DpapiTokenStore, XApiClient, XApiError
 from room_x_content_planner import (
+    ACTIVE_CONTENT_POLICY_VERSION,
     HELPFUL_PATTERN_BY_WEEKDAY,
     HELPFUL_QUALITY_POLICY_VERSION,
     PROMO_WEEKDAYS,
@@ -96,6 +97,8 @@ def load_reviewed_helpful_cards(
         or not isinstance(approval_cards, Mapping)
     ):
         raise XScheduleError("helpful creative approvals are missing or obsolete")
+    if catalog.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
+        raise XScheduleError("helpful card catalog uses an obsolete content policy")
     merged_cards: list[dict[str, Any]] = []
     for value in cards:
         if not isinstance(value, Mapping):
@@ -444,6 +447,8 @@ def prepare_daily_plan(
             _require_plan_integrity(existing)
         except (OSError, json.JSONDecodeError, XContentPlanError) as exc:
             raise XScheduleError("stored daily X plan failed integrity validation") from exc
+        if existing.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
+            raise XScheduleError("stored daily X plan uses a legacy content policy")
         return existing
     promoted, helpful_hashes = recent_plan_history(Path(state_root), before=day)
     if day.weekday() in PROMO_WEEKDAYS:

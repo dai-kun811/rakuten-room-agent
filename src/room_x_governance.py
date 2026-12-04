@@ -22,6 +22,7 @@ POLICY_VERSION = 1
 CONTROL_VERSION = 1
 CONTROL_MAX_AGE = timedelta(hours=24)
 AUTHORIZED_WRITER = "official_api"
+ACTIVE_CONTENT_POLICY_VERSION = "x-demand-proof-v3-20261204"
 AGE_TOKEN = re.compile(r"(?<!\d)([0-9]|10)(?:歳|才|さい)(?!\d)", re.IGNORECASE)
 
 
@@ -47,6 +48,10 @@ def load_publication_policy(path: Path) -> dict[str, Any]:
         raise XGovernanceError("X publication policy must authorize only official_api")
     if value.get("native_scheduled_posts_allowed") is not False:
         raise XGovernanceError("native X scheduled posts must be disabled for the API writer")
+    if value.get("active_content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
+        raise XGovernanceError("X active content policy is missing or obsolete")
+    if value.get("legacy_content_policy_action") != "reject":
+        raise XGovernanceError("legacy X content must be rejected")
     audience = value.get("promotion_audience")
     if not isinstance(audience, Mapping):
         raise XGovernanceError("X promotion audience policy is missing")
