@@ -83,6 +83,16 @@ class RoomXV3PilotTest(unittest.TestCase):
         self.assertEqual(manifest["alt_text"], post["alt_text"])
         self.assertEqual(manifest["exact_copy"]["labels"], ["未確認", "要対応", "保管"])
 
+    def test_pop_variant_has_expected_dimensions_and_manifest(self) -> None:
+        image_path = ROOT / "assets" / "x-v3" / "pilots" / "nursery-print-3way-pop.png"
+        manifest_path = image_path.with_suffix(".manifest.json")
+        self.assertTrue(image_path.is_file())
+        self.assertEqual(png_dimensions(image_path), (1600, 900))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        self.assertEqual(manifest["post_id"], "proof-01-nursery-print")
+        self.assertEqual(manifest["style"], "pop")
+        self.assertEqual(manifest["exact_copy"]["labels"], ["未確認", "要対応", "保管"])
+
 
 if __name__ == "__main__":
     unittest.main()
