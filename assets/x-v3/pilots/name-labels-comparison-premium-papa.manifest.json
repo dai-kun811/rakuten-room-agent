@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "post_id": "compare-03-name-labels",
+  "theme": "入園準備のお名前付け",
+  "status": "approved_for_future_publication",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "audience": "2〜5歳児を育てる保護者",
+  "speaker_identity": "4歳前後の子を育てる父親（とらパパ）",
+  "output_path": "assets/x-v3/pilots/name-labels-comparison-premium-papa.png",
+  "width": 1600,
+  "height": 900,
+  "alt_text": "父親と4歳前後の子どもが、服のタグ、布製品、プラスチック製品の3素材に合うお名前付けを比べる再現イラスト。",
+  "exact_copy": {
+    "headline": "洗ったら取れたを減らす",
+    "labels": [
+      "服タグ",
+      "布",
+      "プラスチック"
+    ]
+  },
+  "provenance": {
+    "generation_mode": "built-in image_gen",
+    "generated_text_in_background": false,
+    "background_path": "assets/x-v3/backgrounds/name-labels-premium-papa.png",
+    "background_sha256": "b2588f84ed75a79e679928b41ebba14b541cdc11538fd70a165dfdb34e52a845",
+    "renderer": "scripts/build-room-x-v3-premium-series.ps1",
+    "output_sha256": "a46b47be81e4e6b02e533d2b5da33de9b0782ecba3448f2aaa45212b823bb9ae"
+  }
+}

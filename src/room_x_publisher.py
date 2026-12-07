@@ -138,8 +138,24 @@ def _validate_document(
             card.get("claims_reviewed") is True and card.get("original_visual_ready") is True
         ):
             raise XPublishError("helpful content is not reviewed and visual-ready")
+        if not (
+            card.get("creative_policy_version") == ACTIVE_CONTENT_POLICY_VERSION
+            and card.get("creative_review_status") == "approved"
+            and card.get("professional_designer_reviewed") is True
+            and card.get("visual_mode") == "premium_editorial_gouache_papa"
+        ):
+            raise XPublishError("helpful content lacks the active professional creative review")
         if media_path is None:
             raise XPublishError("helpful content requires its reviewed original visual")
+        expected_visual_hash = str(card.get("visual_sha256", "")).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_visual_hash):
+            raise XPublishError("helpful content has an invalid reviewed visual hash")
+        try:
+            actual_visual_hash = hashlib.sha256(Path(media_path).read_bytes()).hexdigest()
+        except OSError as exc:
+            raise XPublishError("helpful reviewed original visual cannot be read") from exc
+        if actual_visual_hash != expected_visual_hash:
+            raise XPublishError("helpful reviewed original visual hash does not match")
         if "#PR" in text or "http://" in text or "https://" in text:
             raise XPublishError("helpful content cannot contain promotion or links")
         return kind, text, False

@@ -2,6 +2,7 @@
   "authorized_writer": "official_api",
   "active_content_policy_version": "x-demand-proof-v3-20261204",
   "legacy_content_policy_action": "reject",
+  "minimum_reviewed_helpful_cards": 5,
   "promotion_release_mode": "hold_until_product_specific_v3_copy_and_visual_are_reviewed",
   "native_scheduled_posts_allowed": false,
   "promotion_audience": {

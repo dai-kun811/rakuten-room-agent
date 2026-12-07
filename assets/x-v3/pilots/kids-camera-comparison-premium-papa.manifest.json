@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "post_id": "compare-02-kids-camera",
+  "theme": "3〜5歳のキッズカメラ",
+  "status": "approved_for_future_publication",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "audience": "2〜5歳児を育てる保護者",
+  "speaker_identity": "4歳前後の子を育てる父親（とらパパ）",
+  "output_path": "assets/x-v3/pilots/kids-camera-comparison-premium-papa.png",
+  "width": 1600,
+  "height": 900,
+  "alt_text": "父親と4歳前後の子どもがキッズカメラを選び、ゲームロック、持った時の重さ、写真を親の端末へ移す方法の3点を比べる再現イラスト。",
+  "exact_copy": {
+    "headline": "撮ったのに、移せないを防ぐ",
+    "labels": [
+      "ゲームロック",
+      "重さ",
+      "写真転送"
+    ]
+  },
+  "provenance": {
+    "generation_mode": "built-in image_gen",
+    "generated_text_in_background": false,
+    "background_path": "assets/x-v3/backgrounds/kids-camera-premium-papa.png",
+    "background_sha256": "d85b2040a444f718a7e18020a180faa4efbb028b0e365114bd6778a8a559e024",
+    "renderer": "scripts/build-room-x-v3-premium-series.ps1",
+    "output_sha256": "d7b59d48754bd996a11a5ad88ee676dfc3b507fc10a853775d7d888e8010eedf"
+  }
+}

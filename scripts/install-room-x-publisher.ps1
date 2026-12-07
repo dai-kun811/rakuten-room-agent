@@ -67,7 +67,7 @@ $task = New-ScheduledTask `
     -Trigger $triggers `
     -Principal $principal `
     -Settings $settings `
-    -Description "Official X API publisher: four reviewed helpful posts and three ROOM-linked promotions per week."
+    -Description "Official X API publisher: five demand-proof helpful posts and two reviewed ROOM-linked promotions per week."
 
 if (-not (Test-Path -LiteralPath $tokenStore)) {
     throw "X OAuth token store is not configured. Run the approved OAuth setup first."

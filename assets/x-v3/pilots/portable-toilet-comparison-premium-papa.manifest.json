@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "post_id": "compare-01-portable-toilet-seat",
+  "theme": "外出先の携帯補助便座",
+  "status": "approved_for_future_publication",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "audience": "2〜5歳児を育てる保護者",
+  "speaker_identity": "4歳前後の子を育てる父親（とらパパ）",
+  "output_path": "assets/x-v3/pilots/portable-toilet-comparison-premium-papa.png",
+  "width": 1600,
+  "height": 900,
+  "alt_text": "左は外出先のトイレで子どもを座らせる前に不安そうな父親、右は携帯補助便座について折りたたみ時のサイズ、便座への固定、丸洗いの3点を比べる再現イラスト。",
+  "exact_copy": {
+    "headline": "外のトイレ、座らせるのがこわい",
+    "labels": [
+      "折りたたみ",
+      "固定",
+      "丸洗い"
+    ]
+  },
+  "provenance": {
+    "generation_mode": "built-in image_gen",
+    "generated_text_in_background": false,
+    "background_path": "assets/x-v3/backgrounds/portable-toilet-premium-papa.png",
+    "background_sha256": "a2a9fe704ad24dc3b2f4a52b94a847fdd853b554a716090898ee317fe28bb3ec",
+    "renderer": "scripts/build-room-x-v3-premium-series.ps1",
+    "output_sha256": "832fc6c89adc9e2e2f721782e20e5abf7a5b93158de69dd3b5ff55dfe10d20ef"
+  }
+}

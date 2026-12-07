@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "status": "approved_for_future_publication",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "audience": "2〜5歳児を育てる保護者",
+  "speaker_identity": "4歳前後の子を育てる父親（とらパパ）",
+  "canvas": {"width": 1600, "height": 900},
+  "posts": [
+    {
+      "post_id": "compare-01-portable-toilet-seat",
+      "theme": "外出先の携帯補助便座",
+      "eyebrow": "外出先｜携帯補助便座",
+      "headline": "外のトイレ、座らせるのがこわい",
+      "labels": ["折りたたみ", "固定", "丸洗い"],
+      "card_x": [714, 1000, 1286],
+      "background_path": "assets/x-v3/backgrounds/portable-toilet-premium-papa.png",
+      "output_path": "assets/x-v3/pilots/portable-toilet-comparison-premium-papa.png",
+      "alt_text": "左は外出先のトイレで子どもを座らせる前に不安そうな父親、右は携帯補助便座について折りたたみ時のサイズ、便座への固定、丸洗いの3点を比べる再現イラスト。"
+    },
+    {
+      "post_id": "compare-02-kids-camera",
+      "theme": "3〜5歳のキッズカメラ",
+      "eyebrow": "3〜5歳｜キッズカメラ",
+      "headline": "撮ったのに、移せないを防ぐ",
+      "labels": ["ゲームロック", "重さ", "写真転送"],
+      "card_x": [620, 930, 1240],
+      "background_path": "assets/x-v3/backgrounds/kids-camera-premium-papa.png",
+      "output_path": "assets/x-v3/pilots/kids-camera-comparison-premium-papa.png",
+      "alt_text": "父親と4歳前後の子どもがキッズカメラを選び、ゲームロック、持った時の重さ、写真を親の端末へ移す方法の3点を比べる再現イラスト。"
+    },
+    {
+      "post_id": "compare-03-name-labels",
+      "theme": "入園準備のお名前付け",
+      "eyebrow": "入園準備｜お名前付け",
+      "headline": "洗ったら取れたを減らす",
+      "labels": ["服タグ", "布", "プラスチック"],
+      "card_x": [70, 680, 1290],
+      "background_path": "assets/x-v3/backgrounds/name-labels-premium-papa.png",
+      "output_path": "assets/x-v3/pilots/name-labels-comparison-premium-papa.png",
+      "alt_text": "父親と4歳前後の子どもが、服のタグ、布製品、プラスチック製品の3素材に合うお名前付けを比べる再現イラスト。"
+    },
+    {
+      "post_id": "proof-02-rainy-nursery",
+      "theme": "雨の日の通園",
+      "eyebrow": "雨の日｜通園",
+      "headline": "濡れた後の置き場まで決める",
+      "labels": ["袋", "園で掛ける", "家で干す"],
+      "card_x": [680, 990, 1300],
+      "background_path": "assets/x-v3/backgrounds/rainy-nursery-premium-papa.png",
+      "output_path": "assets/x-v3/pilots/rainy-nursery-3places-premium-papa.png",
+      "alt_text": "雨の日の通園で父親とレインウェア姿の子どもが、脱いだ物を入れる袋、園で掛ける場所、帰宅後に家で干す場所の3点を確認する再現イラスト。"
+    }
+  ]
+}

@@ -129,16 +129,26 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
                 monthly_budget_value="3.00",
             )
 
-    def test_reviewed_catalog_contains_only_active_v3_professional_card(self) -> None:
+    def test_reviewed_catalog_contains_full_active_v3_professional_backlog(self) -> None:
         catalog = load_reviewed_helpful_cards()
         self.assertEqual(catalog["quality_policy_version"], "x-demand-proof-v3-20261204")
-        self.assertEqual(len(catalog["cards"]), 1)
-        card = catalog["cards"][0]
-        self.assertEqual(card["card_id"], "proof-01-nursery-print")
-        self.assertEqual(card["pattern_id"], "demand_proof_v3")
-        self.assertTrue(card["quality_approval"]["professional_designer_reviewed"])
-        self.assertEqual(card["hashtags"], [])
-        self.assertIsNone(card["question"])
+        self.assertEqual(len(catalog["cards"]), 5)
+        self.assertEqual(
+            {card["card_id"] for card in catalog["cards"]},
+            {
+                "proof-01-nursery-print",
+                "compare-01-portable-toilet-seat",
+                "compare-02-kids-camera",
+                "compare-03-name-labels",
+                "proof-02-rainy-nursery",
+            },
+        )
+        for card in catalog["cards"]:
+            self.assertTrue(card["quality_approval"]["professional_designer_reviewed"])
+            self.assertEqual(card["quality_approval"]["visual_mode"], "premium_editorial_gouache_papa")
+            self.assertEqual(card["hashtags"], [])
+            self.assertIsNone(card["question"])
+            self.assertTrue(Path(card["visual_path"]).is_file())
         snapshot = {
             "version": 1,
             "plan_date": "2026-12-04",
@@ -148,10 +158,9 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
         }
         plan = plan_x_content(snapshot)
         self.assertLessEqual(x_weighted_length(plan["copy"]), 280)
-        self.assertTrue(Path(card["visual_path"]).is_file())
         snapshot["recent_helpful_content_hashes"] = [plan["helpful_content_hash"]]
-        with self.assertRaisesRegex(Exception, "no non-duplicate"):
-            plan_x_content(snapshot)
+        next_plan = plan_x_content(snapshot)
+        self.assertNotEqual(next_plan["helpful_content_hash"], plan["helpful_content_hash"])
 
     def test_helpful_media_must_match_the_approved_sha256(self) -> None:
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
@@ -212,6 +221,22 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
             )
         self.assertTrue(in_publish_window(datetime(2026, 11, 14, 8, 5, tzinfo=JST), plan))
         self.assertFalse(in_publish_window(datetime(2026, 11, 14, 8, 20, tzinfo=JST), plan))
+
+    def test_thursday_uses_the_fifth_helpful_window(self) -> None:
+        catalog = load_reviewed_helpful_cards()
+        day = date(2026, 12, 10)
+        plan = plan_x_content(
+            {
+                "version": 1,
+                "plan_date": day.isoformat(),
+                "recent_promoted_product_ids": [],
+                "recent_helpful_content_hashes": [],
+                "helpful_cards": catalog["cards"],
+            }
+        )
+        self.assertEqual(plan["content_kind"], "helpful")
+        self.assertTrue(in_publish_window(datetime(2026, 12, 10, 20, 10, tzinfo=JST), plan))
+        self.assertFalse(in_publish_window(datetime(2026, 12, 10, 20, 25, tzinfo=JST), plan))
 
     def test_promotion_plan_cannot_be_created_after_selected_room_slot(self) -> None:
         day = date(2026, 11, 14)

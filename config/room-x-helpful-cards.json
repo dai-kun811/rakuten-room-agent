@@ -33,6 +33,126 @@
       "original_visual_ready": true,
       "alt_text": "左は園プリントを探して困る父親、右は子どもと一緒に未確認・要対応・保管の3つへ分けて安心する場面のイラスト。",
       "visual_path": "assets/x-v3/pilots/nursery-print-3way-premium-papa.png"
+    },
+    {
+      "card_id": "compare-01-portable-toilet-seat",
+      "pattern_id": "buy_before_comparison_v3",
+      "hook": "公園のトイレで、子どもを便座に座らせるのがこわい。",
+      "points": [
+        "持ち歩き用の補助便座は、家用と同じ基準では選びません。",
+        "①折りたたんだ時の大きさ ②便座への固定方法 ③丸洗いできる範囲",
+        "『安定するか』と『帰宅後に洗いやすいか』を、商品写真と公開仕様で先に比べます。"
+      ],
+      "caution": "",
+      "question": null,
+      "hashtags": [],
+      "source_urls": [
+        "https://ranking.rakuten.co.jp/daily/200820/",
+        "https://x.com/urara_30life/status/1994152020555780547"
+      ],
+      "audience_profile_id": "x-2-to-5-v1",
+      "score": {
+        "pain_urgency": 4,
+        "pain_frequency": 4,
+        "audience_fit": 5,
+        "visual_proof": 5,
+        "market_demand": 5,
+        "total": 23
+      },
+      "claims_reviewed": true,
+      "original_visual_ready": true,
+      "alt_text": "左は外出先のトイレで子どもを座らせる前に不安そうな父親、右は携帯補助便座について折りたたみ時のサイズ、便座への固定、丸洗いの3点を比べる再現イラスト。",
+      "visual_path": "assets/x-v3/pilots/portable-toilet-comparison-premium-papa.png"
+    },
+    {
+      "card_id": "compare-02-kids-camera",
+      "pattern_id": "buy_before_comparison_v3",
+      "hook": "『撮ったのに、親のスマホへ移せない』を避けるなら。",
+      "points": [
+        "3〜5歳向けのキッズカメラは、画素数より先に3点。",
+        "①ゲームをロックできるか ②首から下げた時の重さ ③写真を移す方法",
+        "数字の大きさより、毎回の使い方で困らない仕様を先に比べます。"
+      ],
+      "caution": "",
+      "question": null,
+      "hashtags": [],
+      "source_urls": [
+        "https://ranking.rakuten.co.jp/realtime/567739/",
+        "https://ranking.rakuten.co.jp/keyword/childrens_camera/"
+      ],
+      "audience_profile_id": "x-2-to-5-v1",
+      "score": {
+        "pain_urgency": 4,
+        "pain_frequency": 4,
+        "audience_fit": 5,
+        "visual_proof": 5,
+        "market_demand": 5,
+        "total": 23
+      },
+      "claims_reviewed": true,
+      "original_visual_ready": true,
+      "alt_text": "父親と4歳前後の子どもがキッズカメラを選び、ゲームロック、持った時の重さ、写真を親の端末へ移す方法の3点を比べる再現イラスト。",
+      "visual_path": "assets/x-v3/pilots/kids-camera-comparison-premium-papa.png"
+    },
+    {
+      "card_id": "compare-03-name-labels",
+      "pattern_id": "buy_before_comparison_v3",
+      "hook": "『貼れたのに、洗ったら取れた』を減らすなら。",
+      "points": [
+        "お名前シールは、枚数より先に貼る素材を3つに分けます。",
+        "①服のタグ ②布 ③プラスチック",
+        "洗濯・水濡れ・貼り直しの条件を、素材ごとに確認してから必要数を決めます。"
+      ],
+      "caution": "",
+      "question": null,
+      "hashtags": [],
+      "source_urls": [
+        "https://ranking.rakuten.co.jp/daily/562991/",
+        "https://ranking.rakuten.co.jp/weekly/563310/"
+      ],
+      "audience_profile_id": "x-2-to-5-v1",
+      "score": {
+        "pain_urgency": 5,
+        "pain_frequency": 5,
+        "audience_fit": 5,
+        "visual_proof": 4,
+        "market_demand": 5,
+        "total": 24
+      },
+      "claims_reviewed": true,
+      "original_visual_ready": true,
+      "alt_text": "父親と4歳前後の子どもが、服のタグ、布製品、プラスチック製品の3素材に合うお名前付けを比べる再現イラスト。",
+      "visual_path": "assets/x-v3/pilots/name-labels-comparison-premium-papa.png"
+    },
+    {
+      "card_id": "proof-02-rainy-nursery",
+      "pattern_id": "demand_proof_v3",
+      "hook": "雨の日の通園、『濡れた』より困るのは脱いだ後。",
+      "points": [
+        "出発前に、濡れた後の置き場所を3つ決めます。",
+        "①濡れ物を入れる袋 ②園で掛ける場所 ③帰宅後に干す場所",
+        "レインウェアは見た目だけでなく、リュック対応と収納袋まで公開仕様で確認します。"
+      ],
+      "caution": "",
+      "question": null,
+      "hashtags": [],
+      "source_urls": [
+        "https://ranking.rakuten.co.jp/daily/205147/",
+        "https://x.com/hqtksmki/status/2038970924754710806"
+      ],
+      "audience_profile_id": "x-2-to-5-v1",
+      "score": {
+        "pain_urgency": 4,
+        "pain_frequency": 4,
+        "audience_fit": 5,
+        "visual_proof": 5,
+        "market_demand": 4,
+        "total": 22
+      },
+      "claims_reviewed": true,
+      "original_visual_ready": true,
+      "alt_text": "雨の日の通園で父親とレインウェア姿の子どもが、脱いだ物を入れる袋、園で掛ける場所、帰宅後に家で干す場所の3点を確認する再現イラスト。",
+      "visual_path": "assets/x-v3/pilots/rainy-nursery-3places-premium-papa.png"
     }
   ]
 }

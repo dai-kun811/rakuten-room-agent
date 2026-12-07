@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "post_id": "proof-02-rainy-nursery",
+  "theme": "雨の日の通園",
+  "status": "approved_for_future_publication",
+  "visual_mode": "premium_editorial_gouache_papa",
+  "audience": "2〜5歳児を育てる保護者",
+  "speaker_identity": "4歳前後の子を育てる父親（とらパパ）",
+  "output_path": "assets/x-v3/pilots/rainy-nursery-3places-premium-papa.png",
+  "width": 1600,
+  "height": 900,
+  "alt_text": "雨の日の通園で父親とレインウェア姿の子どもが、脱いだ物を入れる袋、園で掛ける場所、帰宅後に家で干す場所の3点を確認する再現イラスト。",
+  "exact_copy": {
+    "headline": "濡れた後の置き場まで決める",
+    "labels": [
+      "袋",
+      "園で掛ける",
+      "家で干す"
+    ]
+  },
+  "provenance": {
+    "generation_mode": "built-in image_gen",
+    "generated_text_in_background": false,
+    "background_path": "assets/x-v3/backgrounds/rainy-nursery-premium-papa.png",
+    "background_sha256": "cbf54301a9112893bc514e0d908151272a0d2f384335cc64ae63f3b75bb5060c",
+    "renderer": "scripts/build-room-x-v3-premium-series.ps1",
+    "output_sha256": "f75e64cca3382a0378ec4644e5314eda7f059d0dbb7bc2ee1c992c3f049c36bd"
+  }
+}

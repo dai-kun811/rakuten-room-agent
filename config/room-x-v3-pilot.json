@@ -76,12 +76,14 @@
       "lane": "buy_before_comparison",
       "theme": "外出先の補助便座",
       "product_type": "toilet_training",
-      "hook": "公園のトイレで毎回ためらうなら、便座は「家用」と「持ち歩き用」を分けて比較。",
+      "hook": "公園のトイレで、子どもを便座に座らせるのがこわい。",
       "body": [
-        "持ち歩き用は、畳んだサイズ・ずれにくい固定方法・丸洗いできる範囲を確認。",
-        "家での安定感と、外出時の携帯性は同じ基準で選ばない方が比較しやすくなります。"
+        "持ち歩き用の補助便座は、家用と同じ基準では選びません。",
+        "①折りたたんだ時の大きさ ②便座への固定方法 ③丸洗いできる範囲",
+        "『安定するか』と『帰宅後に洗いやすいか』を、商品写真と公開仕様で先に比べます。"
       ],
-      "question": "外出先のトイレでいちばん困るのは、座面・高さ・荷物のどれですか？",
+      "question": null,
+      "hashtags": [],
       "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
       "research_urls": [
         "https://ranking.rakuten.co.jp/daily/200820/",
@@ -95,12 +97,14 @@
       "lane": "buy_before_comparison",
       "theme": "キッズカメラ",
       "product_type": "kids_camera",
-      "hook": "3〜5歳のキッズカメラ、画素数より先に見る3つ。",
+      "hook": "『撮ったのに、親のスマホへ移せない』を避けるなら。",
       "body": [
-        "ゲームをロックできるか。首から下げた時に重すぎないか。写真を親の端末へ移す方法が分かるか。",
+        "3〜5歳向けのキッズカメラは、画素数より先に3点。",
+        "①ゲームをロックできるか ②首から下げた時の重さ ③写真を移す方法",
         "数字の大きさより、毎回の使い方で困らない仕様を先に比べます。"
       ],
-      "question": "子ども用カメラで優先したいのは、軽さ・操作・ゲームなしのどれですか？",
+      "question": null,
+      "hashtags": [],
       "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
       "research_urls": [
         "https://ranking.rakuten.co.jp/realtime/567739/",
@@ -114,12 +118,14 @@
       "lane": "buy_before_comparison",
       "theme": "入園準備のお名前付け",
       "product_type": "nursery_label",
-      "hook": "入園準備のお名前付け、先に数えるのは「枚数」より素材。",
+      "hook": "『貼れたのに、洗ったら取れた』を減らすなら。",
       "body": [
-        "服のタグ・布・プラスチックでは、合う貼り方が違います。",
-        "必要数を一括で買う前に、よく使う3素材で洗濯・水濡れ・貼り直しを比べます。"
+        "お名前シールは、枚数より先に貼る素材を3つに分けます。",
+        "①服のタグ ②布 ③プラスチック",
+        "洗濯・水濡れ・貼り直しの条件を、素材ごとに確認してから必要数を決めます。"
       ],
-      "question": "お名前付けでいちばん手間なのは、服・靴・食器のどれですか？",
+      "question": null,
+      "hashtags": [],
       "score": {"pain_urgency": 5, "pain_frequency": 5, "audience_fit": 5, "visual_proof": 4, "market_demand": 5, "total": 24},
       "research_urls": [
         "https://ranking.rakuten.co.jp/daily/562991/",
@@ -133,12 +139,14 @@
       "lane": "problem_solution_proof",
       "theme": "雨の日の通園",
       "product_type": "kids_rainwear",
-      "hook": "雨の日の通園、濡れるより困るのは「脱いだ後」。",
+      "hook": "雨の日の通園、『濡れた』より困るのは脱いだ後。",
       "body": [
-        "収納袋・園で掛ける場所・帰宅後に干す場所を先に決めます。",
-        "レインウェアは見た目だけでなく、リュック対応と収納袋の扱いやすさまで比較。"
+        "出発前に、濡れた後の置き場所を3つ決めます。",
+        "①濡れ物を入れる袋 ②園で掛ける場所 ③帰宅後に干す場所",
+        "レインウェアは見た目だけでなく、リュック対応と収納袋まで公開仕様で確認します。"
       ],
-      "question": "雨の日に忘れやすいのは、袋・着替え・タオルのどれですか？",
+      "question": null,
+      "hashtags": [],
       "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 4, "total": 22},
       "research_urls": [
         "https://ranking.rakuten.co.jp/daily/205147/",

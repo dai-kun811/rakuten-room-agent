@@ -63,10 +63,12 @@ ROOM_SLOT_DUE_TIMES = {
 HELPFUL_TIMES = {
     0: time(9, 10),   # Monday morning
     2: time(20, 10),  # Wednesday evening
+    3: time(20, 10),  # Thursday evening
     4: time(9, 10),   # Friday morning
     6: time(20, 10),  # Sunday evening
 }
 WINDOW_MINUTES = 15
+MIN_REVIEWED_HELPFUL_CARDS = 5
 MAX_TRIAL_DAYS = 28
 MAX_APPROVED_MONTHLY_BUDGET_USD = Decimal("3.00")
 ROOM_GENERATION_WORKFLOW = "room-fenced-recovery.yml"
@@ -99,6 +101,17 @@ def load_reviewed_helpful_cards(
         raise XScheduleError("helpful creative approvals are missing or obsolete")
     if catalog.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
         raise XScheduleError("helpful card catalog uses an obsolete content policy")
+    try:
+        publication_policy = load_publication_policy(PUBLICATION_POLICY_PATH)
+        configured_minimum = int(publication_policy.get("minimum_reviewed_helpful_cards", 0))
+    except (XGovernanceError, TypeError, ValueError) as exc:
+        raise XScheduleError("reviewed helpful backlog policy is invalid") from exc
+    if configured_minimum < MIN_REVIEWED_HELPFUL_CARDS:
+        raise XScheduleError("reviewed helpful backlog policy is below the safety minimum")
+    if len(cards) < configured_minimum:
+        raise XScheduleError(
+            f"reviewed helpful backlog requires at least {configured_minimum} cards"
+        )
     merged_cards: list[dict[str, Any]] = []
     for value in cards:
         if not isinstance(value, Mapping):

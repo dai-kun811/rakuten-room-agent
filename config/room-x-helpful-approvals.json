@@ -1,7 +1,7 @@
 {
   "version": 1,
   "policy_version": "x-demand-proof-v3-20261204",
-  "reviewed_at": "2026-12-04",
+  "reviewed_at": "2026-12-07",
   "reviewed_by": "professional_design_agent_and_content_audit",
   "legacy_cards_status": "revoked_from_future_publication",
   "cards": {
@@ -12,6 +12,38 @@
       "professional_designer_reviewed": true,
       "visual_mode": "premium_editorial_gouache_papa",
       "visual_sha256": "cfab137c0ffc9cfffda3a5c75348eaa6a6439f6842e2ae514c584de581668ded"
+    },
+    "compare-01-portable-toilet-seat": {
+      "policy_version": "x-demand-proof-v3-20261204",
+      "status": "approved",
+      "reviewed_at": "2026-12-07",
+      "professional_designer_reviewed": true,
+      "visual_mode": "premium_editorial_gouache_papa",
+      "visual_sha256": "832fc6c89adc9e2e2f721782e20e5abf7a5b93158de69dd3b5ff55dfe10d20ef"
+    },
+    "compare-02-kids-camera": {
+      "policy_version": "x-demand-proof-v3-20261204",
+      "status": "approved",
+      "reviewed_at": "2026-12-07",
+      "professional_designer_reviewed": true,
+      "visual_mode": "premium_editorial_gouache_papa",
+      "visual_sha256": "d7b59d48754bd996a11a5ad88ee676dfc3b507fc10a853775d7d888e8010eedf"
+    },
+    "compare-03-name-labels": {
+      "policy_version": "x-demand-proof-v3-20261204",
+      "status": "approved",
+      "reviewed_at": "2026-12-07",
+      "professional_designer_reviewed": true,
+      "visual_mode": "premium_editorial_gouache_papa",
+      "visual_sha256": "a46b47be81e4e6b02e533d2b5da33de9b0782ecba3448f2aaa45212b823bb9ae"
+    },
+    "proof-02-rainy-nursery": {
+      "policy_version": "x-demand-proof-v3-20261204",
+      "status": "approved",
+      "reviewed_at": "2026-12-07",
+      "professional_designer_reviewed": true,
+      "visual_mode": "premium_editorial_gouache_papa",
+      "visual_sha256": "f75e64cca3382a0378ec4644e5314eda7f059d0dbb7bc2ee1c992c3f049c36bd"
     }
   }
 }

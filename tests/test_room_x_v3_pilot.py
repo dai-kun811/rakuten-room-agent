@@ -1,3 +1,4 @@
+import hashlib
 import json
 import struct
 import unittest
@@ -7,6 +8,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "room-x-v3-pilot.json"
+PREMIUM_SERIES_CONFIG_PATH = ROOT / "config" / "room-x-v3-premium-series.json"
 ACTIVE_CARDS_PATH = ROOT / "config" / "room-x-helpful-cards.json"
 
 
@@ -18,10 +20,21 @@ def png_dimensions(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", header[16:24])
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 class RoomXV3PilotTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        cls.premium_series = json.loads(
+            PREMIUM_SERIES_CONFIG_PATH.read_text(encoding="utf-8")
+        )
 
     def test_v3_is_active_for_future_generation(self) -> None:
         self.assertEqual(self.config["status"], "active_for_future_generation")
@@ -52,6 +65,14 @@ class RoomXV3PilotTest(unittest.TestCase):
                 )
                 for url in post["research_urls"]:
                     self.assertEqual(urlparse(url).scheme, "https")
+
+    def test_every_post_uses_the_no_forced_question_no_hashtag_baseline(self) -> None:
+        for post in self.config["pilot_posts"]:
+            with self.subTest(post=post["post_id"]):
+                self.assertIsNone(post["question"])
+                self.assertEqual(post["hashtags"], [])
+                copy = "\n".join([post["hook"], *post["body"]])
+                self.assertLessEqual(len(copy), 280)
 
     def test_promotion_eligibility_is_fail_closed(self) -> None:
         for post in self.config["pilot_posts"]:
@@ -109,6 +130,37 @@ class RoomXV3PilotTest(unittest.TestCase):
         self.assertEqual(manifest["exact_copy"]["headline"], "「書いたのに未提出」を防ぐ")
         self.assertFalse(manifest["provenance"]["generated_text_in_background"])
 
+    def test_premium_series_has_four_approved_publishable_size_designs(self) -> None:
+        self.assertEqual(self.premium_series["status"], "approved_for_future_publication")
+        self.assertEqual(self.premium_series["visual_mode"], "premium_editorial_gouache_papa")
+        self.assertEqual(len(self.premium_series["posts"]), 4)
+        for post in self.premium_series["posts"]:
+            with self.subTest(post=post["post_id"]):
+                background_path = ROOT / post["background_path"]
+                image_path = ROOT / post["output_path"]
+                manifest_path = image_path.with_suffix(".manifest.json")
+                self.assertTrue(background_path.is_file())
+                self.assertTrue(image_path.is_file())
+                self.assertEqual(png_dimensions(image_path), (1600, 900))
+                background_width, background_height = png_dimensions(background_path)
+                self.assertGreaterEqual(background_width, 1600)
+                self.assertGreaterEqual(background_height, 900)
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+                self.assertEqual(manifest["post_id"], post["post_id"])
+                self.assertEqual(manifest["alt_text"], post["alt_text"])
+                self.assertEqual(manifest["exact_copy"]["headline"], post["headline"])
+                self.assertEqual(manifest["exact_copy"]["labels"], post["labels"])
+                self.assertEqual(manifest["visual_mode"], self.premium_series["visual_mode"])
+                self.assertFalse(manifest["provenance"]["generated_text_in_background"])
+                self.assertEqual(
+                    manifest["provenance"]["background_sha256"],
+                    sha256_file(background_path),
+                )
+                self.assertEqual(
+                    manifest["provenance"]["output_sha256"],
+                    sha256_file(image_path),
+                )
+
     def test_primary_pilot_uses_reviewed_copy_and_no_hashtag(self) -> None:
         post = next(
             item for item in self.config["pilot_posts"]
@@ -124,21 +176,27 @@ class RoomXV3PilotTest(unittest.TestCase):
         )
         self.assertGreaterEqual(len(post["research_urls"]), 5)
 
-    def test_active_catalog_matches_the_approved_primary_post(self) -> None:
-        post = next(
-            item for item in self.config["pilot_posts"]
-            if item["post_id"] == "proof-01-nursery-print"
-        )
+    def test_active_catalog_matches_all_five_approved_posts(self) -> None:
         catalog = json.loads(ACTIVE_CARDS_PATH.read_text(encoding="utf-8"))
         self.assertEqual(catalog["content_policy_version"], self.config["policy_version"])
-        self.assertEqual(len(catalog["cards"]), 1)
-        card = catalog["cards"][0]
-        self.assertEqual(card["card_id"], post["post_id"])
-        self.assertEqual(card["hook"], post["hook"])
-        self.assertEqual(card["points"], post["body"])
-        self.assertEqual(card["hashtags"], post["hashtags"])
-        self.assertEqual(card["question"], post["question"])
-        self.assertEqual(card["visual_path"], post["visual_path"])
+        self.assertEqual(len(catalog["cards"]), 5)
+        posts = {item["post_id"]: item for item in self.config["pilot_posts"]}
+        premium_paths = {
+            item["post_id"]: item["output_path"] for item in self.premium_series["posts"]
+        }
+        for card in catalog["cards"]:
+            with self.subTest(card=card["card_id"]):
+                post = posts[card["card_id"]]
+                self.assertEqual(card["hook"], post["hook"])
+                self.assertEqual(card["points"], post["body"])
+                self.assertEqual(card["hashtags"], post["hashtags"])
+                self.assertEqual(card["question"], post["question"])
+                expected_visual = (
+                    premium_paths[card["card_id"]]
+                    if card["card_id"] in premium_paths
+                    else post["visual_path"]
+                )
+                self.assertEqual(card["visual_path"], expected_visual)
 
 
 if __name__ == "__main__":

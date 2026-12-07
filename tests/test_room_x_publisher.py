@@ -24,6 +24,7 @@ TEST_PROMOTION_POLICY = {
     "promotion_release_mode": "test_reviewed_v3_packet",
 }
 PROMO_MEDIA_BYTES = b"reviewed-v3-promotion-visual"
+HELPFUL_MEDIA_BYTES = b"reviewed-v3-helpful-visual"
 
 
 class FakeClient:
@@ -132,7 +133,7 @@ def helpful_document(day: date) -> dict[str, object]:
                         "policy_version": "x-demand-proof-v3-20261204",
                         "status": "approved",
                         "reviewed_at": "2026-12-04",
-                        "visual_sha256": "a" * 64,
+                        "visual_sha256": hashlib.sha256(HELPFUL_MEDIA_BYTES).hexdigest(),
                         "professional_designer_reviewed": True,
                         "visual_mode": "premium_editorial_gouache_papa",
                     },
@@ -163,7 +164,7 @@ class RoomXPublisherTest(unittest.TestCase):
         day = date(2026, 11, 13)  # Friday
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             visual = Path(temporary) / "card.png"
-            visual.write_bytes(b"png")
+            visual.write_bytes(HELPFUL_MEDIA_BYTES)
             client = FakeClient()
             result = publish_document(
                 helpful_document(day),
@@ -278,6 +279,22 @@ class RoomXPublisherTest(unittest.TestCase):
                     state_dir=Path(temporary),
                     client=FakeClient(),
                     access_token="secret",
+                    today=day,
+                    publication_policy=POLICY,
+                )
+
+    def test_helpful_visual_hash_mismatch_fails_closed(self) -> None:
+        day = date(2026, 11, 13)
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            visual = Path(temporary) / "card.png"
+            visual.write_bytes(b"tampered")
+            with self.assertRaisesRegex(XPublishError, "hash does not match"):
+                publish_document(
+                    helpful_document(day),
+                    state_dir=Path(temporary) / "state",
+                    client=FakeClient(),
+                    access_token="secret",
+                    media_path=visual,
                     today=day,
                     publication_policy=POLICY,
                 )
