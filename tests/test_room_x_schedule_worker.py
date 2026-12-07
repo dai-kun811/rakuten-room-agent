@@ -146,7 +146,12 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
         for card in catalog["cards"]:
             self.assertTrue(card["quality_approval"]["professional_designer_reviewed"])
             self.assertEqual(card["quality_approval"]["visual_mode"], "premium_editorial_gouache_papa")
-            self.assertEqual(card["hashtags"], [])
+            self.assertLessEqual(len(card["hashtags"]), 1)
+            self.assertEqual(card["hashtag_strategy_version"], "x-demand-proof-v3-20261204")
+            self.assertIn(
+                card["hashtag_decision"],
+                {"specific_search_tag", "no_exact_tag_control"},
+            )
             self.assertIsNone(card["question"])
             self.assertTrue(Path(card["visual_path"]).is_file())
         snapshot = {
@@ -161,6 +166,19 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
         snapshot["recent_helpful_content_hashes"] = [plan["helpful_content_hash"]]
         next_plan = plan_x_content(snapshot)
         self.assertNotEqual(next_plan["helpful_content_hash"], plan["helpful_content_hash"])
+
+    def test_catalog_hashtag_must_match_the_reviewed_strategy(self) -> None:
+        catalog = json.loads(
+            Path("config/room-x-helpful-cards.json").read_text(encoding="utf-8")
+        )
+        catalog["cards"][0]["hashtags"] = ["#育児"]
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            catalog_path = Path(temporary) / "cards.json"
+            catalog_path.write_text(
+                json.dumps(catalog, ensure_ascii=False), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(XScheduleError, "diverge from strategy"):
+                load_reviewed_helpful_cards(catalog_path=catalog_path)
 
     def test_helpful_media_must_match_the_approved_sha256(self) -> None:
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
@@ -237,6 +255,23 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
         self.assertEqual(plan["content_kind"], "helpful")
         self.assertTrue(in_publish_window(datetime(2026, 12, 10, 20, 10, tzinfo=JST), plan))
         self.assertFalse(in_publish_window(datetime(2026, 12, 10, 20, 25, tzinfo=JST), plan))
+
+    def test_december_seventh_plan_uses_the_reviewed_name_label_tag(self) -> None:
+        catalog = load_reviewed_helpful_cards()
+        day = date(2026, 12, 7)
+        plan = plan_x_content(
+            {
+                "version": 1,
+                "plan_date": day.isoformat(),
+                "recent_promoted_product_ids": [],
+                "recent_helpful_content_hashes": [],
+                "helpful_cards": catalog["cards"],
+            }
+        )
+        self.assertEqual(plan["card"]["card_id"], "compare-03-name-labels")
+        self.assertEqual(plan["card"]["hashtags"], ("#入園準備",))
+        self.assertEqual(plan["card"]["hashtag_decision"], "specific_search_tag")
+        self.assertTrue(plan["copy"].endswith("#入園準備"))
 
     def test_promotion_plan_cannot_be_created_after_selected_room_slot(self) -> None:
         day = date(2026, 11, 14)

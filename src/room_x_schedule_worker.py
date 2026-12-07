@@ -47,6 +47,7 @@ X_STATE_ROOT = STATE_ROOT / "x-publisher"
 DATABASE_PATH = STATE_ROOT / "operations.db"
 HELPFUL_CARDS_PATH = PROJECT_ROOT / "config" / "room-x-helpful-cards.json"
 HELPFUL_APPROVALS_PATH = PROJECT_ROOT / "config" / "room-x-helpful-approvals.json"
+HASHTAG_STRATEGY_PATH = PROJECT_ROOT / "config" / "room-x-hashtag-strategy.json"
 TOKEN_STORE_PATH = X_STATE_ROOT / "oauth-token.dpapi"
 PUBLICATION_POLICY_PATH = PROJECT_ROOT / "config" / "room-x-publication-policy.json"
 PUBLICATION_CONTROL_PATH = X_STATE_ROOT / "publication-control.json"
@@ -82,15 +83,20 @@ class XScheduleError(RuntimeError):
 def load_reviewed_helpful_cards(
     catalog_path: Path = HELPFUL_CARDS_PATH,
     approvals_path: Path = HELPFUL_APPROVALS_PATH,
+    hashtag_strategy_path: Path = HASHTAG_STRATEGY_PATH,
 ) -> dict[str, Any]:
     """Load cards only with approvals issued under the current quality policy."""
     try:
         catalog = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
         approvals = json.loads(Path(approvals_path).read_text(encoding="utf-8"))
+        hashtag_strategy = json.loads(
+            Path(hashtag_strategy_path).read_text(encoding="utf-8")
+        )
     except (OSError, json.JSONDecodeError) as exc:
         raise XScheduleError("reviewed helpful card catalog cannot be read") from exc
     cards = catalog.get("cards")
     approval_cards = approvals.get("cards")
+    hashtag_rules = hashtag_strategy.get("cards")
     if catalog.get("version") != 1 or not isinstance(cards, list):
         raise XScheduleError("helpful card catalog is invalid")
     if (
@@ -101,6 +107,19 @@ def load_reviewed_helpful_cards(
         raise XScheduleError("helpful creative approvals are missing or obsolete")
     if catalog.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
         raise XScheduleError("helpful card catalog uses an obsolete content policy")
+    if (
+        hashtag_strategy.get("version") != 1
+        or hashtag_strategy.get("policy_version") != ACTIVE_CONTENT_POLICY_VERSION
+        or hashtag_strategy.get("maximum_hashtags_per_post") != 1
+        or hashtag_strategy.get("placement") != "final_line"
+        or not isinstance(hashtag_rules, Mapping)
+    ):
+        raise XScheduleError("helpful hashtag strategy is missing or obsolete")
+    forbidden_tags = hashtag_strategy.get("forbidden_generic_tags")
+    if not isinstance(forbidden_tags, list) or any(
+        not isinstance(item, str) for item in forbidden_tags
+    ):
+        raise XScheduleError("helpful hashtag exclusions are invalid")
     try:
         publication_policy = load_publication_policy(PUBLICATION_POLICY_PATH)
         configured_minimum = int(publication_policy.get("minimum_reviewed_helpful_cards", 0))
@@ -120,8 +139,28 @@ def load_reviewed_helpful_cards(
         approval = approval_cards.get(card_id)
         if not isinstance(approval, Mapping):
             raise XScheduleError(f"helpful card lacks quality approval: {card_id}")
+        hashtag_rule = hashtag_rules.get(card_id)
+        if not isinstance(hashtag_rule, Mapping):
+            raise XScheduleError(f"helpful card lacks hashtag strategy: {card_id}")
+        decision = str(hashtag_rule.get("decision", ""))
+        reason = str(hashtag_rule.get("reason", "")).strip()
+        configured_tag = hashtag_rule.get("tag")
+        expected_hashtags = [] if configured_tag is None else [str(configured_tag)]
+        if decision not in {"specific_search_tag", "no_exact_tag_control"} or not reason:
+            raise XScheduleError(f"helpful card has an invalid hashtag decision: {card_id}")
+        if decision == "specific_search_tag" and len(expected_hashtags) != 1:
+            raise XScheduleError(f"helpful card requires one search tag: {card_id}")
+        if decision == "no_exact_tag_control" and expected_hashtags:
+            raise XScheduleError(f"helpful control card must not use a tag: {card_id}")
+        if value.get("hashtags") != expected_hashtags:
+            raise XScheduleError(f"helpful card hashtags diverge from strategy: {card_id}")
+        if any(tag in forbidden_tags for tag in expected_hashtags):
+            raise XScheduleError(f"helpful card uses a forbidden generic tag: {card_id}")
         merged = dict(value)
         merged["quality_approval"] = dict(approval)
+        merged["hashtag_strategy_version"] = ACTIVE_CONTENT_POLICY_VERSION
+        merged["hashtag_decision"] = decision
+        merged["hashtag_reason"] = reason
         merged_cards.append(merged)
     payload = dict(catalog)
     payload["quality_policy_version"] = HELPFUL_QUALITY_POLICY_VERSION

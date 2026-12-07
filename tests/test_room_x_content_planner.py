@@ -35,6 +35,9 @@ def helpful_card(pattern_id: str, card_id: str = "card-1") -> dict:
         "caution": "年齢やその日の様子に合わせ、無理に続けない前提です。",
         "question": None,
         "hashtags": [],
+        "hashtag_strategy_version": "x-demand-proof-v3-20261204",
+        "hashtag_decision": "no_exact_tag_control",
+        "hashtag_reason": "No exact search tag is used in this test fixture.",
         "source_urls": [
             "https://example.org/parenting-source",
             "https://example.org/engagement-source",
@@ -407,6 +410,44 @@ class RoomXContentPlannerTest(unittest.TestCase):
                     },
                 },
                 "SHA-256",
+            ),
+        )
+        for broken, message in cases:
+            with self.assertRaisesRegex(XContentPlanError, message):
+                plan_x_content(
+                    {
+                        "version": 1,
+                        "plan_date": plan_day.isoformat(),
+                        "recent_promoted_product_ids": [],
+                        "recent_helpful_content_hashes": [],
+                        "helpful_cards": [broken],
+                    }
+                )
+
+    def test_helpful_card_requires_current_consistent_hashtag_strategy(self) -> None:
+        plan_day = date(2026, 11, 11)
+        expected = HELPFUL_PATTERN_BY_WEEKDAY[plan_day.weekday()]
+        base = helpful_card(expected)
+        cases = (
+            (
+                {**base, "hashtag_strategy_version": "legacy"},
+                "strategy is obsolete",
+            ),
+            (
+                {
+                    **base,
+                    "hashtags": ["#入園準備"],
+                    "hashtag_decision": "no_exact_tag_control",
+                },
+                "cannot include",
+            ),
+            (
+                {
+                    **base,
+                    "hashtags": [],
+                    "hashtag_decision": "specific_search_tag",
+                },
+                "requires one tag",
             ),
         )
         for broken, message in cases:

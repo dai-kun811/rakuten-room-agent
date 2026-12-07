@@ -83,7 +83,7 @@
         "『安定するか』と『帰宅後に洗いやすいか』を、商品写真と公開仕様で先に比べます。"
       ],
       "question": null,
-      "hashtags": [],
+      "hashtags": ["#トイトレ"],
       "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
       "research_urls": [
         "https://ranking.rakuten.co.jp/daily/200820/",
@@ -104,7 +104,7 @@
         "数字の大きさより、毎回の使い方で困らない仕様を先に比べます。"
       ],
       "question": null,
-      "hashtags": [],
+      "hashtags": ["#キッズカメラ"],
       "score": {"pain_urgency": 4, "pain_frequency": 4, "audience_fit": 5, "visual_proof": 5, "market_demand": 5, "total": 23},
       "research_urls": [
         "https://ranking.rakuten.co.jp/realtime/567739/",
@@ -125,7 +125,7 @@
         "洗濯・水濡れ・貼り直しの条件を、素材ごとに確認してから必要数を決めます。"
       ],
       "question": null,
-      "hashtags": [],
+      "hashtags": ["#入園準備"],
       "score": {"pain_urgency": 5, "pain_frequency": 5, "audience_fit": 5, "visual_proof": 4, "market_demand": 5, "total": 24},
       "research_urls": [
         "https://ranking.rakuten.co.jp/daily/562991/",

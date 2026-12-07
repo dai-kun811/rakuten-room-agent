@@ -66,12 +66,20 @@ class RoomXV3PilotTest(unittest.TestCase):
                 for url in post["research_urls"]:
                     self.assertEqual(urlparse(url).scheme, "https")
 
-    def test_every_post_uses_the_no_forced_question_no_hashtag_baseline(self) -> None:
+    def test_every_post_uses_the_reviewed_single_tag_or_control_strategy(self) -> None:
+        expected = {
+            "proof-01-nursery-print": [],
+            "compare-01-portable-toilet-seat": ["#トイトレ"],
+            "compare-02-kids-camera": ["#キッズカメラ"],
+            "compare-03-name-labels": ["#入園準備"],
+            "proof-02-rainy-nursery": [],
+        }
         for post in self.config["pilot_posts"]:
             with self.subTest(post=post["post_id"]):
                 self.assertIsNone(post["question"])
-                self.assertEqual(post["hashtags"], [])
-                copy = "\n".join([post["hook"], *post["body"]])
+                self.assertEqual(post["hashtags"], expected[post["post_id"]])
+                self.assertLessEqual(len(post["hashtags"]), 1)
+                copy = "\n".join([post["hook"], *post["body"], *post["hashtags"]])
                 self.assertLessEqual(len(copy), 280)
 
     def test_promotion_eligibility_is_fail_closed(self) -> None:

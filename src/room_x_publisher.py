@@ -76,6 +76,11 @@ def _validate_document(
         raise XPublishError("only today's scheduled X document can be published")
     if publication_policy.get("active_content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
         raise XPublishError("tracked X content policy is missing or obsolete")
+    if (
+        publication_policy.get("helpful_hashtag_strategy_version")
+        != ACTIVE_CONTENT_POLICY_VERSION
+    ):
+        raise XPublishError("tracked X hashtag strategy is missing or obsolete")
     if document.get("content_policy_version") != ACTIVE_CONTENT_POLICY_VERSION:
         raise XPublishError("legacy X content is blocked from publication")
     kind = str(document.get("content_kind", ""))
@@ -143,6 +148,9 @@ def _validate_document(
             and card.get("creative_review_status") == "approved"
             and card.get("professional_designer_reviewed") is True
             and card.get("visual_mode") == "premium_editorial_gouache_papa"
+            and card.get("hashtag_strategy_version") == ACTIVE_CONTENT_POLICY_VERSION
+            and card.get("hashtag_decision")
+            in {"specific_search_tag", "no_exact_tag_control"}
         ):
             raise XPublishError("helpful content lacks the active professional creative review")
         if media_path is None:

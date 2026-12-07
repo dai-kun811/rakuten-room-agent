@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "policy_version": "x-demand-proof-v3-20261204",
+  "objective": "Use one precise search-intent tag only when it adds topic discovery without weakening the hook.",
+  "maximum_hashtags_per_post": 1,
+  "placement": "final_line",
+  "forbidden_generic_tags": [
+    "#育児",
+    "#子育て",
+    "#育児グッズ",
+    "#パパ育児"
+  ],
+  "experiment": {
+    "tagged_cohort": "specific_search_tag",
+    "control_cohort": "no_exact_tag_control",
+    "review_windows_hours": [24, 72],
+    "metrics": [
+      "impressions",
+      "likes",
+      "reposts",
+      "replies",
+      "bookmarks"
+    ],
+    "causality_note": "Treat results as directional because theme, timing and account distribution also differ."
+  },
+  "cards": {
+    "proof-01-nursery-print": {
+      "decision": "no_exact_tag_control",
+      "tag": null,
+      "reason": "No stable exact tag was confirmed for the document-routing problem; avoid a broad parenting tag."
+    },
+    "compare-01-portable-toilet-seat": {
+      "decision": "specific_search_tag",
+      "tag": "#トイトレ",
+      "reason": "Matches the parent problem and the established toilet-training topic without adding a product-sales tag."
+    },
+    "compare-02-kids-camera": {
+      "decision": "specific_search_tag",
+      "tag": "#キッズカメラ",
+      "reason": "Matches the exact product-comparison search intent."
+    },
+    "compare-03-name-labels": {
+      "decision": "specific_search_tag",
+      "tag": "#入園準備",
+      "reason": "Connects name-label selection to the broader seasonal task parents actively plan for."
+    },
+    "proof-02-rainy-nursery": {
+      "decision": "no_exact_tag_control",
+      "tag": null,
+      "reason": "No precise, stable search tag was confirmed; avoid inventing a low-signal tag."
+    }
+  }
+}

@@ -32,6 +32,7 @@ HELPFUL_PATTERN_BY_WEEKDAY = {
     6: "buy_before_comparison_v3",
 }
 HELPFUL_QUALITY_POLICY_VERSION = ACTIVE_CONTENT_POLICY_VERSION
+HELPFUL_HASHTAG_STRATEGY_VERSION = ACTIVE_CONTENT_POLICY_VERSION
 MIN_PROMO_QUALITY = 85
 MAX_X_TEXT_LENGTH = 280
 FORBIDDEN_CLAIMS = (
@@ -85,6 +86,9 @@ class HelpfulCard:
     caution: str
     question: str
     hashtags: tuple[str, ...]
+    hashtag_strategy_version: str
+    hashtag_decision: str
+    hashtag_reason: str
     source_urls: tuple[str, ...]
     audience_profile_id: str
     demand_score: int
@@ -227,6 +231,21 @@ def _helpful_card(value: Mapping[str, Any]) -> HelpfulCard:
     ):
         raise XContentPlanError("helpful hashtags must contain zero or one valid tag")
     hashtags = tuple(str(item).strip() for item in raw_hashtags)
+    hashtag_strategy_version = _text(
+        value.get("hashtag_strategy_version"), "hashtag strategy version"
+    )
+    hashtag_decision = _text(value.get("hashtag_decision"), "hashtag decision")
+    hashtag_reason = _text(value.get("hashtag_reason"), "hashtag reason")
+    if hashtag_strategy_version != HELPFUL_HASHTAG_STRATEGY_VERSION:
+        raise XContentPlanError("helpful card hashtag strategy is obsolete")
+    if hashtag_decision == "specific_search_tag":
+        if len(hashtags) != 1:
+            raise XContentPlanError("specific-search hashtag strategy requires one tag")
+    elif hashtag_decision == "no_exact_tag_control":
+        if hashtags:
+            raise XContentPlanError("no-tag control strategy cannot include a hashtag")
+    else:
+        raise XContentPlanError("helpful card hashtag decision is invalid")
     audience_profile_id = _text(value.get("audience_profile_id"), "audience_profile_id")
     if audience_profile_id != AUDIENCE_PROFILE_ID:
         raise XContentPlanError("helpful card uses the wrong audience profile")
@@ -245,6 +264,9 @@ def _helpful_card(value: Mapping[str, Any]) -> HelpfulCard:
         caution=caution,
         question=question,
         hashtags=hashtags,
+        hashtag_strategy_version=hashtag_strategy_version,
+        hashtag_decision=hashtag_decision,
+        hashtag_reason=hashtag_reason,
         source_urls=sources,
         audience_profile_id=audience_profile_id,
         demand_score=demand_score,
