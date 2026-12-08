@@ -3413,8 +3413,15 @@ def validate_post(
             age_text = f"{age_match.group(1)}〜{age_match.group(2)}カ月"
             if age_text not in body_for_claims:
                 errors.append("product_specific_fact_missing: 粉ミルクの対象月齢が本文にない")
-        quantities = list(attributes.confirmed_quantity_features[:2])
-        if len(quantities) >= 2 and not all(value in body_for_claims for value in quantities):
+        # Composite listings such as ``2缶入×2セット（1缶780g）`` contain
+        # both the sale-unit count and an inner per-can count.  The copy must
+        # state the grounded capacity and sale-unit count, not every numeric
+        # fragment from the listing title (which previously made ``1缶`` a
+        # false mandatory fact even when the body correctly said 780g・2缶).
+        _pack_text, package_facts = formula_package_facts(attributes)
+        if len(package_facts) >= 2 and not all(
+            value in body_for_claims for value in package_facts
+        ):
             errors.append("product_specific_fact_missing: 粉ミルクの容量と缶数が本文にない")
         if "海外通販" in source_text and "海外通販" not in body_for_claims:
             errors.append("product_specific_fact_missing: 海外通販の配送確認が本文にない")
@@ -3744,6 +3751,14 @@ def quantity_consistency_errors(post: GeneratedPost, attributes: ProductAttribut
         re.sub(r"\s+", "", quantity)
         for quantity in attributes.confirmed_quantity_features
     }
+    if attributes.product_type == "formula":
+        # ``formula_package_facts`` may safely normalize an explicit
+        # ``N個セット`` of cans to ``N缶``.  Treat that derived, seller-backed
+        # pack fact as supported when validating the generated body.
+        _pack_text, package_facts = formula_package_facts(attributes)
+        source_quantities.update(
+            re.sub(r"\s+", "", quantity) for quantity in package_facts
+        )
     errors: list[str] = []
     unsupported = [quantity for quantity in body_quantities if quantity not in source_quantities]
     if unsupported:

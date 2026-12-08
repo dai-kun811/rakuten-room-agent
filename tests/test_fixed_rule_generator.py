@@ -476,6 +476,29 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             self.assertIn("袋", generated.body)
             self.assertNotIn("缶", generated.body)
 
+    def test_formula_composite_pack_uses_sale_unit_facts(self) -> None:
+        name = "明治ほほえみ(2缶入×2セット(1缶780g)) 粉ミルク"
+        product = replace(
+            product_for("formula"),
+            name=name,
+            caption=name,
+            catchcopy=f"{name} 授乳 夜間 残量管理",
+            url="https://example.com/formula/composite-pack",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 9)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertIn("780g", generated.body)
+        self.assertIn("2缶", generated.body)
+        self.assertFalse(
+            any("product_specific_fact_missing" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
     def test_lotion_infused_wipes_keep_wipes_identity(self) -> None:
         name = "おしりふき ベビーローション入 80枚 36個セット"
         product = replace(
