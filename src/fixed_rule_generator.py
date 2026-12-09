@@ -1287,6 +1287,23 @@ def baby_care_set_components(attributes: ProductAttributes) -> list[str]:
 
 def formula_package_facts(attributes: ProductAttributes) -> tuple[str, tuple[str, ...]]:
     """Build a formula pack description only from quantities named by the seller."""
+    source_name = attributes.source_product_name
+    composite = re.search(
+        r"(?P<inner>\d+)\s*(?P<unit>缶|袋|本)\s*入\s*[×xX]\s*"
+        r"(?P<sets>\d+)\s*セット\s*[（(]\s*1\s*(?P=unit)\s*"
+        r"(?P<capacity>\d+(?:\.\d+)?)\s*(?P<capacity_unit>kg|g|ml|mL|L)\s*[）)]",
+        source_name,
+        flags=re.IGNORECASE,
+    )
+    if composite:
+        inner = int(composite.group("inner"))
+        sets = int(composite.group("sets"))
+        unit = composite.group("unit")
+        capacity = f"{composite.group('capacity')}{composite.group('capacity_unit')}"
+        total = f"{inner * sets}{unit}"
+        pack_text = f"1{unit}{capacity}・計{total}（{inner}{unit}入×{sets}セット）"
+        return pack_text, (capacity, total, f"{inner}{unit}", f"{sets}セット")
+
     quantities = list(attributes.confirmed_quantity_features)
     capacity = next(
         (value for value in quantities if re.search(r"(?:g|kg|ml|l)$", value, flags=re.IGNORECASE)),
@@ -1301,7 +1318,6 @@ def formula_package_facts(attributes: ProductAttributes) -> tuple[str, tuple[str
         "",
     )
     count = next((value for value in quantities if value.endswith(("袋", "缶", "本"))), "")
-    source_name = attributes.source_product_name
     if not count and "缶" in source_name:
         item_count = re.search(r"(\d+)\s*個セット", source_name)
         if item_count:

@@ -493,7 +493,8 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertEqual(generated.status, "ready", generated.quality_errors)
         self.assertIn("780g", generated.body)
-        self.assertIn("2缶", generated.body)
+        self.assertIn("計4缶", generated.body)
+        self.assertIn("2缶入×2セット", generated.body)
         self.assertFalse(
             any("product_specific_fact_missing" in error for error in generated.quality_errors),
             generated.quality_errors,
