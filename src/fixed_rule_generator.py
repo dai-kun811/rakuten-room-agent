@@ -912,6 +912,26 @@ def is_baby_care_set(text: str) -> bool:
     return has_set_marker and has_wash_item and has_moisturizer
 
 
+def primary_product_caption(caption: str) -> str:
+    """Exclude related-product and SEO tails from sold-item fact checks.
+
+    Rakuten captions commonly append links to other products or a keyword-rich
+    category block after the actual specification.  Those tails may mention a
+    different gauze layer count, but they are not attributes of the sold item.
+    Keep the product-owned portion fail-closed: only trim at explicit boundary
+    labels, while retaining all text before the first such label.
+    """
+    boundaries = ("関連商品", "商品カテゴリ：", "商品カテゴリ:")
+    boundary_indexes = [
+        index
+        for marker in boundaries
+        if (index := caption.find(marker)) >= 0
+    ]
+    if not boundary_indexes:
+        return caption
+    return caption[: min(boundary_indexes)]
+
+
 def extract_attributes(product: Product) -> ProductAttributes:
     normalized, short_label, errors = clean_product_name(product)
     product_type = classify_product_type(product)
@@ -927,8 +947,11 @@ def extract_attributes(product: Product) -> ProductAttributes:
     if product_type == "baby_care" and {"baby_lotion", "baby_cream"} & set(confirmed):
         confirmed.append("moisturizing")
     confirmed = list(dict.fromkeys(confirmed))
+    gauze_fact_text = " ".join(
+        [product.name, product.catchcopy, primary_product_caption(product.caption)]
+    )
     gauze_layers = set(
-        re.findall(r"([2-9２-９])\s*重\s*ガーゼ", product.text, flags=re.IGNORECASE)
+        re.findall(r"([2-9２-９])\s*重\s*ガーゼ", gauze_fact_text, flags=re.IGNORECASE)
     )
     if len(gauze_layers) > 1:
         errors.append("source_fact_conflict: ガーゼ層数の記載が商品名と説明で一致しない")

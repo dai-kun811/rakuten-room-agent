@@ -311,6 +311,46 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             generated.quality_errors,
         )
 
+    def test_related_product_gauze_layer_does_not_conflict_with_sold_item(self) -> None:
+        product = replace(
+            product_for("baby_sleep"),
+            name="6重ガーゼ スリーパー 新生児",
+            catchcopy="日本製 6重ガーゼスリーパー",
+            caption=(
+                "コットン100％の6重ガーゼスリーパーです。"
+                "関連商品 3重ガーゼスリーパー ベビーサイズ"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 10, 1)), context=GenerationContext()
+        )
+
+        self.assertFalse(
+            any("source_fact_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
+    def test_seo_category_gauze_layers_do_not_conflict_with_sold_item(self) -> None:
+        product = replace(
+            product_for("baby_sleep"),
+            name="フランネル スリーパー 新生児",
+            catchcopy="裏地は綿100％の2重ガーゼ",
+            caption=(
+                "表面はフランネル、裏地は綿100％の2重ガーゼです。"
+                "商品カテゴリ：6重ガーゼ 4重ガーゼ 2重ガーゼ スリーパー"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 10, 1)), context=GenerationContext()
+        )
+
+        self.assertFalse(
+            any("source_fact_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
     def test_swaddle_without_zipper_never_invents_zipper_title_or_copy(self) -> None:
         product = replace(
             product_for("swaddle"),
