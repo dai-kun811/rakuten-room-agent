@@ -3714,6 +3714,20 @@ def classification_consistency_errors(
             and any(term in attributes.normalized_product_name for term in TYPE_KEYWORDS["wipes"])
         ):
             continue
+        # Textile listings use "保湿" for fabric warmth/moisture retention.
+        # Do not treat that generic property alone as baby-lotion identity
+        # when the sold item is explicitly a swaddle.  Any concrete care-item
+        # term (lotion, cream, petroleum jelly, etc.) still fails closed.
+        if attributes.product_type == "swaddle" and expected_type == "baby_care":
+            matched_care_terms = {
+                keyword.lower()
+                for keyword in keywords
+                if keyword.lower() in source_text
+            }
+            if matched_care_terms == {"保湿"} and any(
+                term in source_text for term in ["スワドル", "おくるみ", "ガーゼ", "綿", "コットン"]
+            ):
+                continue
         if any(keyword.lower() in source_text for keyword in keywords):
             errors.append(
                 f"product_type_keyword_conflict: {expected_type}系キーワードを含む商品が{attributes.product_type}に分類されています"

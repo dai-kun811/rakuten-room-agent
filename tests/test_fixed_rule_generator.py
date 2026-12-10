@@ -1335,6 +1335,34 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertTrue(any("product_type_keyword_conflict" in error for error in errors), errors)
 
+    def test_swaddle_textile_moisture_retention_is_not_baby_care_identity(self) -> None:
+        product = replace(
+            product_for("swaddle"),
+            name="スワドル 手が出せる おくるみ 新生児 モロー反射 綿100",
+            catchcopy="コットン100％ 保温 保湿 通気性 伸縮",
+            caption="上下ファスナー付きの着るおくるみです。",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 10, 1)), context=GenerationContext()
+        )
+
+        self.assertFalse(
+            any("product_type_keyword_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
+    def test_swaddle_with_concrete_baby_care_item_still_requires_review(self) -> None:
+        generated = generate("swaddle")
+        conflicted_attributes = replace(
+            generated.attributes,
+            source_product_text="スワドル おくるみ 綿 保湿 ベビーローション",
+        )
+
+        errors = validate_post(generated, conflicted_attributes)
+
+        self.assertTrue(any("product_type_keyword_conflict" in error for error in errors), errors)
+
     def test_explicit_formula_is_not_rejected_by_generic_nursing_category(self) -> None:
         product = replace(
             product_for("formula"),
