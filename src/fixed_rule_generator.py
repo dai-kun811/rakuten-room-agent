@@ -1175,8 +1175,10 @@ def confirmed_feature_phrase(attributes: ProductAttributes) -> str:
             components = baby_care_set_components(attributes)
             if len(components) >= 3:
                 return f"{'・'.join(components)}の{len(components)}品セット"
-            if quantity and "ポンプ" in source and "全身" in source:
-                return f"顔と全身に使える{quantity}のポンプ式ベビー保湿剤"
+            if quantity and "ポンプ" in source:
+                if "全身" in source:
+                    return f"顔と全身に使える{quantity}のポンプ式ベビー保湿剤"
+                return f"{quantity}のポンプ式ベビー保湿剤"
             return "保湿ケアに使うベビー保湿剤"
         if "nail_care" in features:
             return "赤ちゃんの爪まわりに使うケア用品"

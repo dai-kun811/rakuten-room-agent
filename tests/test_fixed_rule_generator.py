@@ -2380,6 +2380,24 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertNotIn("セット内容の使う順番", combined)
         self.assertTrue(any(term in combined for term in ["保湿", "ローション"]))
 
+    def test_baby_cream_pump_keeps_grounded_capacity_without_full_body_claim(self) -> None:
+        product = replace(
+            product_for("baby_care"),
+            name="ポンプタイプ 無香料 ベビークリーム 保湿 低刺激 200g",
+            caption="赤ちゃんの毎日の保湿ケアに使うポンプ式ベビークリームです。",
+            catchcopy="ベビークリーム 200g ポンプ 無香料",
+            url="https://example.com/baby-care/cream-pump-200g",
+        )
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 12)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertIn("200g", generated.body)
+        self.assertIn("ポンプ", generated.body)
+        self.assertNotIn("全身", generated.body)
+
     def test_unsupported_title_scene_is_rejected(self) -> None:
         generated = generate("activity_cube")
         changed = replace(
