@@ -449,6 +449,11 @@ def classify_room_product_type(product: Product) -> str:
     # included freebie or adjacent care terms.
     if contains_any(name_text, ROOM_PRODUCT_TYPE_KEYWORDS["formula"]):
         return "formula"
+    # A stroller bag may expose a dedicated wipes pocket in its title. The
+    # named bag remains the sold item, so prefer that exact identity over the
+    # consumable stored inside it.
+    if contains_any(name_text, ROOM_PRODUCT_NAME_IDENTITY_TERMS["stroller_storage"]):
+        return "stroller_storage"
     # Prefer the product identity stated in the listing name over adjacent
     # lotion/care wording from captions. Lotion-infused wipes are still
     # wipes, not a leave-on baby moisturizer.

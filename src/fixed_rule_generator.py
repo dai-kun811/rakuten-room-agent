@@ -3654,7 +3654,7 @@ def has_daily_scene(product_type: str, body: str) -> bool:
 
 def has_life_change(product_type: str, body: str) -> bool:
     required = {
-        "nursing_support": ["手間を減らせる", "迷う時間を減らせます", "迷いを減らせる", "選び直す時間を減らせる", "準備しやすく", "準備を整えられる"],
+        "nursing_support": ["手間を減らせる", "迷う時間を減らせる", "迷う時間を減らせます", "迷いを減らせる", "選び直す時間を減らせる", "準備しやすく", "準備を整えられる"],
         "swaddle": ["迷う時間を減らせる", "探す時間を減らせる", "考える時間を減らせる", "選び直す時間を減らせる", "シンプルにできる"],
         "baby_bedding": ["探し直す手間を減らせる", "取りに戻る手間を減らせる", "迷いを減らせる", "準備しやすく", "準備を整えられる"],
         "baby_care": ["迷う時間を減らせる", "探す手間を減らせる", "手間を減らせる", "取り入れやすい", "そろえやすく"],
@@ -3721,6 +3721,20 @@ def classification_consistency_errors(
             and not any(term in source_text for term in ["スワドル", "モロー反射", "ねくるみ"])
         ):
             continue
+        # Some dedicated C-curve nursing cushions are also marketed as a
+        # supervised baby bed. Keep the precise nursing-cushion identity when
+        # that is the only baby-sleep keyword; actual sleepwear remains mixed.
+        if attributes.product_type == "nursing_support" and expected_type == "baby_sleep":
+            matched_sleep_terms = {
+                keyword.lower()
+                for keyword in keywords
+                if keyword.lower() in source_text
+            }
+            if matched_sleep_terms == {"ベビーベッド"} and any(
+                term in source_text
+                for term in ["授乳クッション", "授乳用品", "おやすみたまご", "cカーブ"]
+            ) and "クッション" in source_text:
+                continue
         # White-noise/nursing-light products legitimately include generic
         # night-light or bedtime words. The dedicated light identity is more
         # specific than the broad baby-sleep bucket.

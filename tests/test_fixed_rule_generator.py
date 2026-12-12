@@ -247,6 +247,24 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertEqual(classify_product_type(product), "unknown")
 
+    def test_stroller_bag_with_wipes_pocket_keeps_bag_identity(self) -> None:
+        product = replace(
+            product_for("stroller_storage"),
+            name=(
+                "ベビーカーバッグ ドリンクホルダー おしりふきポケット "
+                "大容量 折りたたみ 軽量 収納"
+            ),
+            catchcopy="おしりふきポーチと収納バッグが一つになったベビーカーバッグ",
+            caption="おしりふき専用ポケットとドリンクホルダーを備えた収納バッグ",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 13)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.attributes.product_type, "stroller_storage")
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+
     def test_cloth_book_is_not_treated_as_soothing_plush(self) -> None:
         name = (
             "しかけ 布絵本 赤ちゃん カシャカシャ 音 ベビーカー "
@@ -1390,6 +1408,35 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         conflicted_attributes = replace(
             generated.attributes,
             source_product_text="スワドル おくるみ 綿 保湿 ベビーローション",
+        )
+
+        errors = validate_post(generated, conflicted_attributes)
+
+        self.assertTrue(any("product_type_keyword_conflict" in error for error in errors), errors)
+
+    def test_nursing_cushion_may_also_be_named_a_supervised_baby_bed(self) -> None:
+        product = replace(
+            product_for("nursing_support"),
+            name="おやすみたまご 体圧分散 Cカーブ ベビークッション 授乳用品",
+            catchcopy="Cカーブで支える授乳クッション ベビーベッド",
+            caption="対象年齢と本体サイズ、カバーの洗濯方法、使用上の注意を確認できます。",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 13)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertFalse(
+            any("product_type_keyword_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
+    def test_nursing_support_with_actual_sleeper_identity_still_requires_review(self) -> None:
+        generated = generate("nursing_support")
+        conflicted_attributes = replace(
+            generated.attributes,
+            source_product_text="授乳クッション スリーパー ベビーベッド",
         )
 
         errors = validate_post(generated, conflicted_attributes)
