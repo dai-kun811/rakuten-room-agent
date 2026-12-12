@@ -932,6 +932,28 @@ def primary_product_caption(caption: str) -> str:
     return caption[: min(boundary_indexes)]
 
 
+def gauze_layer_counts(text: str) -> set[str]:
+    normalized = text.translate(str.maketrans("２３４５６７８９", "23456789"))
+    return set(
+        re.findall(r"([2-9])\s*重\s*ガーゼ", normalized, flags=re.IGNORECASE)
+    )
+
+
+def has_explicit_gauze_layer_variants(text: str, layers: set[str]) -> bool:
+    """Accept multiple layer counts only when the sold item offers those variants."""
+    if len(layers) < 2:
+        return False
+    normalized = text.translate(str.maketrans("２３４５６７８９", "23456789"))
+    variant_markers = ("バリエーション", "生地の厚さ", "選べる", "選択", "ご用意", "種類")
+    for marker in variant_markers:
+        for match in re.finditer(re.escape(marker), normalized):
+            start = max(0, match.start() - 120)
+            end = min(len(normalized), match.end() + 180)
+            if layers.issubset(gauze_layer_counts(normalized[start:end])):
+                return True
+    return False
+
+
 def extract_attributes(product: Product) -> ProductAttributes:
     normalized, short_label, errors = clean_product_name(product)
     product_type = classify_product_type(product)
@@ -950,10 +972,10 @@ def extract_attributes(product: Product) -> ProductAttributes:
     gauze_fact_text = " ".join(
         [product.name, product.catchcopy, primary_product_caption(product.caption)]
     )
-    gauze_layers = set(
-        re.findall(r"([2-9２-９])\s*重\s*ガーゼ", gauze_fact_text, flags=re.IGNORECASE)
-    )
-    if len(gauze_layers) > 1:
+    gauze_layers = gauze_layer_counts(gauze_fact_text)
+    if len(gauze_layers) > 1 and not has_explicit_gauze_layer_variants(
+        primary_product_caption(product.caption), gauze_layers
+    ):
         errors.append("source_fact_conflict: ガーゼ層数の記載が商品名と説明で一致しない")
     target_age_match = re.search(r"(\d+)\s*(?:歳|才)(?:\s*(?:から|以上|頃))?", text)
     target_age = f"{target_age_match.group(1)}歳" if target_age_match else ""
@@ -3718,16 +3740,17 @@ def classification_consistency_errors(
             continue
         # Textile listings use "保湿" for fabric warmth/moisture retention.
         # Do not treat that generic property alone as baby-lotion identity
-        # when the sold item is explicitly a swaddle.  Any concrete care-item
-        # term (lotion, cream, petroleum jelly, etc.) still fails closed.
-        if attributes.product_type == "swaddle" and expected_type == "baby_care":
+        # when the sold item is explicitly a swaddle or sleeper. Any concrete
+        # care-item term (lotion, cream, petroleum jelly, etc.) still fails closed.
+        if attributes.product_type in {"swaddle", "baby_sleep"} and expected_type == "baby_care":
             matched_care_terms = {
                 keyword.lower()
                 for keyword in keywords
                 if keyword.lower() in source_text
             }
             if matched_care_terms == {"保湿"} and any(
-                term in source_text for term in ["スワドル", "おくるみ", "ガーゼ", "綿", "コットン"]
+                term in source_text
+                for term in ["スワドル", "おくるみ", "スリーパー", "ガーゼ", "綿", "コットン"]
             ):
                 continue
         if any(keyword.lower() in source_text for keyword in keywords):

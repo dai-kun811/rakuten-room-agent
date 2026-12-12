@@ -351,6 +351,39 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             generated.quality_errors,
         )
 
+    def test_selectable_gauze_layer_variants_do_not_conflict(self) -> None:
+        product = replace(
+            product_for("baby_sleep"),
+            name="スリーパー 新生児 6重 4重 ガーゼ 綿 前開き",
+            catchcopy="コットン100％の6重ガーゼで通気性・保湿性に優れたスリーパー",
+            caption=(
+                "商品仕様 バリエーション 生地の厚さ 4重ガーゼ 6重ガーゼ。"
+                "季節に合わせて選べる4重・6重ガーゼをご用意しました。"
+                "本体は綿100％で、家庭の洗濯機で洗えます。"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 13)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertFalse(
+            any("source_fact_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
+    def test_sleeper_with_concrete_baby_care_item_still_requires_review(self) -> None:
+        generated = generate("baby_sleep")
+        conflicted_attributes = replace(
+            generated.attributes,
+            source_product_text="ガーゼ スリーパー 綿 保湿 ベビーローション",
+        )
+
+        errors = validate_post(generated, conflicted_attributes)
+
+        self.assertTrue(any("product_type_keyword_conflict" in error for error in errors), errors)
+
     def test_swaddle_without_zipper_never_invents_zipper_title_or_copy(self) -> None:
         product = replace(
             product_for("swaddle"),
