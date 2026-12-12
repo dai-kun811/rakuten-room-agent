@@ -465,22 +465,29 @@ def posted_database_evidence(
 
 
 def in_publish_window(now: datetime, plan: Mapping[str, Any]) -> bool:
+    return publication_window_state(now, plan)["state"] == "open"
+
+
+def publication_window_state(now: datetime, plan: Mapping[str, Any]) -> dict[str, str]:
+    """Return an explicit schedule state; a missed window is never "planned"."""
     local = now.astimezone(JST)
     if str(plan.get("plan_date")) != local.date().isoformat():
-        return False
+        return {"state": "wrong_day", "start": "", "end": ""}
     if plan.get("content_kind") == "promotion":
         binding = plan.get("binding")
         if not isinstance(binding, Mapping) or binding.get("slot") not in PROMO_SLOT_TIMES:
-            return False
+            return {"state": "invalid_plan", "start": "", "end": ""}
         target = PROMO_SLOT_TIMES[str(binding["slot"])]
     elif plan.get("content_kind") == "helpful":
         target = HELPFUL_TIMES.get(local.weekday())
         if target is None:
-            return False
+            return {"state": "invalid_plan", "start": "", "end": ""}
     else:
-        return False
+        return {"state": "invalid_plan", "start": "", "end": ""}
     start = datetime.combine(local.date(), target, tzinfo=JST)
-    return start <= local < start + timedelta(minutes=WINDOW_MINUTES)
+    end = start + timedelta(minutes=WINDOW_MINUTES)
+    state = "waiting" if local < start else "open" if local < end else "missed"
+    return {"state": state, "start": start.isoformat(), "end": end.isoformat()}
 
 
 def prepare_daily_plan(
@@ -526,6 +533,8 @@ def prepare_daily_plan(
         due = ROOM_SLOT_DUE_TIMES.get(slot)
         if due is None or now.astimezone(JST).time().replace(tzinfo=None) >= due:
             raise XScheduleError("promotion plan was not prepared before its ROOM slot")
+    elif publication_window_state(now, plan)["state"] == "missed":
+        raise XScheduleError("helpful plan cannot be created after its publication window")
     return store_immutable(plan_path, plan, id_field="plan_id")
 
 
@@ -672,8 +681,21 @@ def run_once(*, now: datetime, apply: bool) -> dict[str, Any]:
         state_root=X_STATE_ROOT,
         policy=publication_policy,
     )
-    if not in_publish_window(local, plan):
-        return {"status": "planned", "plan_id": plan["plan_id"]}
+    window = publication_window_state(local, plan)
+    if window["state"] == "waiting":
+        return {
+            "status": "planned_waiting",
+            "plan_id": plan["plan_id"],
+            "window_start": window["start"],
+            "window_end": window["end"],
+        }
+    if window["state"] != "open":
+        return {
+            "status": "window_missed",
+            "plan_id": plan["plan_id"],
+            "window_start": window["start"],
+            "window_end": window["end"],
+        }
     document: Mapping[str, Any] = plan
     media_path = None
     if plan.get("content_kind") == "promotion":
@@ -724,7 +746,7 @@ def main() -> int:
         print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
         return 1
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-    return 0
+    return 2 if result.get("status") == "window_missed" else 0
 
 
 if __name__ == "__main__":

@@ -83,6 +83,33 @@ ROOM投稿証跡の取込:
 
 確定注文日の証拠が複数期間にない月は `insufficient_confirmed_periods` とする。十分な期間があっても出力は再検討可能状態にするだけで、戦略を自動変更しない。
 
+### X試用の費用・利益判定
+
+X公式請求の期間差分は、楽天成果やX反応へ混ぜず、別の費用証跡として取り込む。
+円換算は推測せず、請求画面・カード明細等で確認できた円額だけを`api_cost_yen`へ入れる。
+取得できない場合は省略し、`UNMEASURED`のままにする。
+
+```json
+{
+  "version": 1,
+  "mode": "period_delta",
+  "period_start": "2026-11-13",
+  "period_end": "2026-11-19",
+  "metrics": {"api_cost_yen": 450, "api_cost_usd_cents": 300}
+}
+```
+
+```powershell
+.venv\Scripts\python.exe src\room_growth_metrics.py import-x-cost --input .local\x-cost-delta.json
+.venv\Scripts\python.exe src\room_growth_metrics.py trial-report --start 2026-11-13 --end 2026-12-10
+```
+
+`trial-report`は、Xの24/72/168時間反応、楽天公式クリック・注文・確定報酬、X API費用、
+差引利益を4区分で出す。全期間の楽天成果と費用が揃わなければ利益は`UNMEASURED`。
+確定報酬がAPI費用の3倍以上かつ差引1,000円以上で、測定済み期間が2期間以上ある場合だけ
+`owner_review_eligible`とする。ただし商品URLや時刻の一致はX起因の証明ではないため、
+自動再開は常に行わず、社長確認を必須とする。
+
 ## 定期レビュー
 
 ```powershell

@@ -61,6 +61,32 @@ def _document_key(document: Mapping[str, Any]) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 
 
+def _verified_existing_publication(
+    claim_path: Path, receipt_path: Path, *, content_kind: str
+) -> dict[str, Any]:
+    try:
+        claim = json.loads(claim_path.read_text(encoding="utf-8"))
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise XPublishError("existing X publication evidence cannot be verified") from exc
+    post_id = str(receipt.get("post_id", "")).strip()
+    if not (
+        post_id
+        and receipt.get("status") == "posted"
+        and claim.get("state") == "posted"
+        and str(claim.get("post_id", "")).strip() == post_id
+        and receipt.get("content_kind") == content_kind
+    ):
+        raise XPublishError("existing X claim and receipt do not prove one posted result")
+    if content_kind == "promotion" and receipt.get("paid_partnership") is not True:
+        raise XPublishError("existing promotion receipt lacks Paid Partnership evidence")
+    return {
+        "status": "already_posted",
+        "post_id": post_id,
+        "evidence_verified": True,
+    }
+
+
 def _validate_document(
     document: Mapping[str, Any],
     *,
@@ -94,6 +120,11 @@ def _validate_document(
             raise XPublishError(
                 "promotion is held until product-specific v3 copy and visual are reviewed"
             )
+        claimed_release_id = str(document.get("release_id", ""))
+        release_payload = dict(document)
+        release_payload.pop("release_id", None)
+        if not claimed_release_id or _plan_id(release_payload) != claimed_release_id:
+            raise XPublishError("promotion release integrity check failed")
         creative = document.get("promotion_creative_review")
         if not isinstance(creative, Mapping) or not (
             creative.get("policy_version") == ACTIVE_CONTENT_POLICY_VERSION
@@ -101,6 +132,16 @@ def _validate_document(
             and creative.get("professional_designer_reviewed") is True
         ):
             raise XPublishError("promotion lacks a product-specific v3 creative review")
+        binding = document.get("binding")
+        if not isinstance(binding, Mapping):
+            raise XPublishError("promotion release binding is missing")
+        expected_copy_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        if not (
+            creative.get("product_id") == binding.get("product_id")
+            and creative.get("product_url") == binding.get("product_url")
+            and creative.get("copy_sha256") == expected_copy_hash
+        ):
+            raise XPublishError("promotion creative does not match the product and copy")
         expected_visual_hash = str(creative.get("visual_sha256", "")).lower()
         if media_path is None or not re.fullmatch(r"[0-9a-f]{64}", expected_visual_hash):
             raise XPublishError("promotion requires its reviewed v3 visual")
@@ -110,16 +151,8 @@ def _validate_document(
             raise XPublishError("promotion reviewed v3 visual cannot be read") from exc
         if actual_visual_hash != expected_visual_hash:
             raise XPublishError("promotion reviewed v3 visual hash does not match")
-        claimed_release_id = str(document.get("release_id", ""))
-        release_payload = dict(document)
-        release_payload.pop("release_id", None)
-        if not claimed_release_id or _plan_id(release_payload) != claimed_release_id:
-            raise XPublishError("promotion release integrity check failed")
         if document.get("release_gate") != "passed":
             raise XPublishError("promotion release evidence has not passed")
-        binding = document.get("binding")
-        if not isinstance(binding, Mapping):
-            raise XPublishError("promotion release binding is missing")
         if not str(document.get("durable_claim_id", "")).strip() or not str(
             document.get("posted_evidence_id", "")
         ).strip():
@@ -194,8 +227,9 @@ def publish_document(
     receipt_path = root / "receipts" / f"{key}.json"
     uncertain_path = root / "uncertain" / f"{key}.json"
     if receipt_path.is_file():
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        return {"status": "already_posted", "post_id": receipt.get("post_id", "")}
+        return _verified_existing_publication(
+            claim_path, receipt_path, content_kind=kind
+        )
     if uncertain_path.is_file():
         raise XPublishError("a prior X Post result is uncertain; user verification is required")
     claim_path.parent.mkdir(parents=True, exist_ok=True)
@@ -285,6 +319,7 @@ def publish_document(
     claim["state"] = "posted"
     claim["post_id"] = post_id
     _write_json(claim_path, claim)
+    receipt["evidence_verified"] = True
     return receipt
 
 

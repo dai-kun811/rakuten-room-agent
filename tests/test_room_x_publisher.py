@@ -93,6 +93,9 @@ def promotion_document(day: date) -> dict[str, object]:
         "policy_version": "x-demand-proof-v3-20261204",
         "status": "approved",
         "professional_designer_reviewed": True,
+        "product_id": document["binding"]["product_id"],
+        "product_url": document["binding"]["product_url"],
+        "copy_sha256": hashlib.sha256(document["copy"].encode("utf-8")).hexdigest(),
         "visual_sha256": hashlib.sha256(PROMO_MEDIA_BYTES).hexdigest(),
     }
     payload = dict(document)
@@ -208,7 +211,39 @@ class RoomXPublisherTest(unittest.TestCase):
                 media_path=media,
             )
         self.assertEqual(result["status"], "already_posted")
+        self.assertTrue(result["evidence_verified"])
         self.assertEqual(second_client.posts, [])
+
+    def test_existing_receipt_without_matching_posted_claim_stops(self) -> None:
+        day = date(2026, 11, 14)
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            state = Path(temporary)
+            media = promotion_visual(state)
+            publish_document(
+                promotion_document(day),
+                state_dir=state,
+                client=FakeClient(),
+                access_token="secret",
+                today=day,
+                publication_policy=TEST_PROMOTION_POLICY,
+                media_path=media,
+            )
+            claim_path = next((state / "claims").glob("*.json"))
+            claim = json.loads(claim_path.read_text(encoding="utf-8"))
+            claim["post_id"] = "different"
+            claim_path.write_text(json.dumps(claim), encoding="utf-8")
+            client = FakeClient()
+            with self.assertRaisesRegex(XPublishError, "do not prove one posted result"):
+                publish_document(
+                    promotion_document(day),
+                    state_dir=state,
+                    client=client,
+                    access_token="secret",
+                    today=day,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=media,
+                )
+            self.assertEqual(client.posts, [])
 
     def test_uncertain_result_blocks_automatic_retry(self) -> None:
         day = date(2026, 11, 14)
@@ -270,6 +305,27 @@ class RoomXPublisherTest(unittest.TestCase):
                     today=day,
                     publication_policy=TEST_PROMOTION_POLICY,
                     media_path=media,
+                )
+            self.assertFalse((state / "claims").exists())
+
+    def test_promotion_creative_must_match_exact_product_and_copy(self) -> None:
+        day = date(2026, 11, 14)
+        document = promotion_document(day)
+        document["promotion_creative_review"]["product_id"] = "shop/other"
+        payload = dict(document)
+        payload.pop("release_id", None)
+        document["release_id"] = _plan_id(payload)
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            state = Path(temporary)
+            with self.assertRaisesRegex(XPublishError, "does not match the product and copy"):
+                publish_document(
+                    document,
+                    state_dir=state,
+                    client=FakeClient(),
+                    access_token="secret",
+                    today=day,
+                    publication_policy=TEST_PROMOTION_POLICY,
+                    media_path=promotion_visual(state),
                 )
             self.assertFalse((state / "claims").exists())
 

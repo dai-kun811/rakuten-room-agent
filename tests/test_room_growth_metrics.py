@@ -15,10 +15,12 @@ from room_growth_metrics import (
     GrowthMetricsError,
     UNMEASURED,
     build_monthly_review,
+    build_trial_profit_review,
     build_weekly_review,
     evaluate_experiment,
     import_affiliate_snapshot,
     import_observation,
+    import_x_cost_snapshot,
     record_x_publication,
     register_experiment,
     sync_room_publications,
@@ -310,6 +312,63 @@ class RoomGrowthMetricsTest(unittest.TestCase):
             monthly = build_monthly_review("2026-11", store_root=root / "store")
             self.assertEqual(monthly["strategy_state"], "insufficient_confirmed_periods")
             self.assertFalse(monthly["automatic_strategy_change"])
+
+    def test_trial_profit_review_separates_evidence_and_never_auto_restarts(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            store = Path(temporary) / "store"
+            periods = (
+                ("2026-11-13", "2026-11-19", 1200, 300),
+                ("2026-11-20", "2026-11-26", 1200, 300),
+            )
+            for start, end, commission, cost in periods:
+                import_affiliate_snapshot(
+                    {
+                        "version": 1,
+                        "mode": "period_delta",
+                        "period_start": start,
+                        "period_end": end,
+                        "metrics": {
+                            "clicks": 0,
+                            "orders": 0,
+                            "sales_yen": 0,
+                            "provisional_commission_yen": 0,
+                            "confirmed_commission_yen": commission,
+                        },
+                        "orders": [],
+                    },
+                    store_root=store,
+                )
+                import_x_cost_snapshot(
+                    {
+                        "version": 1,
+                        "mode": "period_delta",
+                        "period_start": start,
+                        "period_end": end,
+                        "metrics": {"api_cost_yen": cost, "api_cost_usd_cents": 100},
+                    },
+                    store_root=store,
+                )
+            result = build_trial_profit_review(
+                date(2026, 11, 13), date(2026, 11, 26), store_root=store
+            )
+            self.assertEqual(result["rakuten_official"]["totals"]["confirmed_commission_yen"], 2400)
+            self.assertEqual(result["x_api_cost"]["totals"]["api_cost_yen"], 600)
+            self.assertEqual(result["profit"]["net_profit_yen"], 1800)
+            self.assertEqual(result["profit"]["threshold_state"], "passed")
+            self.assertEqual(result["decision"], "owner_review_eligible")
+            self.assertFalse(result["automatic_restart"])
+            self.assertEqual(result["attribution"], "rakuten_associated_not_x_causal")
+
+    def test_trial_profit_review_keeps_unknown_values_unmeasured(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            result = build_trial_profit_review(
+                date(2026, 11, 13),
+                date(2026, 12, 10),
+                store_root=Path(temporary),
+            )
+            self.assertEqual(result["profit"]["net_profit_yen"], UNMEASURED)
+            self.assertEqual(result["profit"]["threshold_state"], UNMEASURED)
+            self.assertEqual(result["decision"], "keep_stopped")
 
 
 if __name__ == "__main__":

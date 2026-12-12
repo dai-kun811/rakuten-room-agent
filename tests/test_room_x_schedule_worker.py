@@ -28,10 +28,12 @@ from room_x_schedule_worker import (
     build_promo_copy,
     in_publish_window,
     load_reviewed_helpful_cards,
+    main as schedule_main,
     posted_database_evidence,
     prepare_daily_plan,
     release_promotion_from_evidence,
     run_once,
+    publication_window_state,
     validate_profit_trial_gate,
 )
 from room_x_content_planner import plan_x_content, x_weighted_length
@@ -89,7 +91,7 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
                 apply=False,
             )
 
-        self.assertEqual(result["status"], "planned")
+        self.assertEqual(result["status"], "planned_waiting")
         fetch_manifest.assert_called_once()
         kwargs = fetch_manifest.call_args.kwargs
         self.assertEqual(kwargs["workflow_file"], "room-fenced-recovery.yml")
@@ -255,6 +257,42 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
         self.assertEqual(plan["content_kind"], "helpful")
         self.assertTrue(in_publish_window(datetime(2026, 12, 10, 20, 10, tzinfo=JST), plan))
         self.assertFalse(in_publish_window(datetime(2026, 12, 10, 20, 25, tzinfo=JST), plan))
+
+    def test_missed_helpful_window_is_explicit_and_not_planned(self) -> None:
+        catalog = load_reviewed_helpful_cards()
+        day = date(2026, 12, 7)
+        plan = plan_x_content(
+            {
+                "version": 1,
+                "plan_date": day.isoformat(),
+                "recent_promoted_product_ids": [],
+                "recent_helpful_content_hashes": [],
+                "helpful_cards": catalog["cards"],
+            }
+        )
+        state = publication_window_state(
+            datetime(2026, 12, 7, 14, 29, tzinfo=JST), plan
+        )
+        self.assertEqual(state["state"], "missed")
+        self.assertEqual(state["end"], "2026-12-07T09:25:00+09:00")
+
+    def test_scheduler_returns_failure_exit_code_for_missed_window(self) -> None:
+        with patch(
+            "room_x_schedule_worker.run_once",
+            return_value={"status": "window_missed", "plan_id": "plan-1"},
+        ), patch.object(sys, "argv", ["room_x_schedule_worker.py"]):
+            self.assertEqual(schedule_main(), 2)
+
+    def test_helpful_plan_cannot_be_created_after_its_window(self) -> None:
+        catalog = load_reviewed_helpful_cards()
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            with self.assertRaisesRegex(XScheduleError, "after its publication window"):
+                prepare_daily_plan(
+                    now=datetime(2026, 12, 7, 14, 29, tzinfo=JST),
+                    manifest=None,
+                    cards_payload=catalog,
+                    state_root=Path(temporary),
+                )
 
     def test_december_seventh_plan_uses_the_reviewed_name_label_tag(self) -> None:
         catalog = load_reviewed_helpful_cards()

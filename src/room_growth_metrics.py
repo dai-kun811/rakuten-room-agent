@@ -49,6 +49,7 @@ AFFILIATE_METRICS = (
     "provisional_commission_yen",
     "confirmed_commission_yen",
 )
+X_COST_METRICS = ("api_cost_yen", "api_cost_usd_cents")
 SLOT_DUE = {
     "morning": time(8, 0),
     "noon": time(12, 0),
@@ -492,6 +493,51 @@ def import_affiliate_snapshot(
     return {"status": status, "period": key, "orders": len(normalized_orders)}
 
 
+def _cost_entries(store_root: Path) -> list[Mapping[str, Any]]:
+    root = Path(store_root) / "x-costs"
+    if not root.is_dir():
+        return []
+    return [
+        value
+        for path in sorted(root.glob("*.json"))
+        if isinstance((value := _read_json(path)), Mapping)
+    ]
+
+
+def import_x_cost_snapshot(
+    payload: Mapping[str, Any], *, store_root: Path = STORE_ROOT
+) -> dict[str, Any]:
+    """Store an official billing period without mixing it into X or Rakuten metrics."""
+    if payload.get("version") != 1 or payload.get("mode") != "period_delta":
+        raise GrowthMetricsError("X cost snapshot must be version 1 period_delta")
+    start = _parse_date(payload.get("period_start"), "period_start")
+    end = _parse_date(payload.get("period_end"), "period_end")
+    if end < start:
+        raise GrowthMetricsError("X cost period_end precedes period_start")
+    raw_metrics = payload.get("metrics")
+    if not isinstance(raw_metrics, Mapping) or set(raw_metrics) - set(X_COST_METRICS):
+        raise GrowthMetricsError("X cost metrics contain unsupported fields")
+    metrics = {field: _metric(raw_metrics.get(field, UNMEASURED)) for field in X_COST_METRICS}
+    normalized = {
+        "version": 1,
+        "mode": "period_delta",
+        "period_start": start.isoformat(),
+        "period_end": end.isoformat(),
+        "source": "x_official_billing_manual",
+        "metrics": metrics,
+    }
+    for existing in _cost_entries(Path(store_root)):
+        existing_start = _parse_date(existing.get("period_start"), "period_start")
+        existing_end = _parse_date(existing.get("period_end"), "period_end")
+        if (existing_start, existing_end) == (start, end):
+            continue
+        if not (end < existing_start or start > existing_end):
+            raise GrowthMetricsError("X cost period overlaps existing evidence")
+    key = f"{start.isoformat()}_{end.isoformat()}"
+    status = _write_once(Path(store_root) / "x-costs" / f"x-cost-{key}.json", normalized)
+    return {"status": status, "period": key}
+
+
 def register_experiment(
     payload: Mapping[str, Any], *, store_root: Path = STORE_ROOT
 ) -> dict[str, Any]:
@@ -739,6 +785,141 @@ def build_monthly_review(month: str, *, store_root: Path = STORE_ROOT) -> dict[s
     }
 
 
+def _entries_for_period(
+    entries: Iterable[Mapping[str, Any]], start: date, end: date
+) -> list[Mapping[str, Any]]:
+    return [
+        item
+        for item in entries
+        if start <= _parse_date(item.get("period_start"), "period_start")
+        and _parse_date(item.get("period_end"), "period_end") <= end
+    ]
+
+
+def _complete_period_coverage(
+    entries: Iterable[Mapping[str, Any]], start: date, end: date
+) -> bool:
+    covered: set[date] = set()
+    for item in entries:
+        item_start = _parse_date(item.get("period_start"), "period_start")
+        item_end = _parse_date(item.get("period_end"), "period_end")
+        current = item_start
+        while current <= item_end:
+            covered.add(current)
+            current += timedelta(days=1)
+    expected = (end - start).days + 1
+    return len(covered) == expected and all(
+        start + timedelta(days=offset) in covered for offset in range(expected)
+    )
+
+
+def _covered_metric_total(
+    entries: list[Mapping[str, Any]], field: str, *, start: date, end: date
+) -> int | str:
+    if not entries or not _complete_period_coverage(entries, start, end):
+        return UNMEASURED
+    values = [item.get("metrics", {}).get(field, UNMEASURED) for item in entries]
+    return sum(values) if values and all(isinstance(value, int) for value in values) else UNMEASURED
+
+
+def _x_metric_summary(
+    contents: list[Mapping[str, Any]], *, store_root: Path
+) -> dict[str, Any]:
+    summary: dict[str, Any] = {}
+    for window in OBSERVATION_WINDOWS:
+        observations = [
+            _observation(store_root, str(content["content_id"]), window)
+            for content in contents
+        ]
+        totals: dict[str, int | str] = {}
+        for field in X_METRICS:
+            values = [
+                observation.get("metrics", {}).get(field, UNMEASURED)
+                if isinstance(observation, Mapping)
+                else UNMEASURED
+                for observation in observations
+            ]
+            totals[field] = (
+                sum(values)
+                if contents and all(isinstance(value, int) for value in values)
+                else UNMEASURED
+            )
+        summary[str(window)] = {
+            "content_count": len(contents),
+            "observed_count": sum(isinstance(item, Mapping) for item in observations),
+            "totals": totals,
+        }
+    return summary
+
+
+def build_trial_profit_review(
+    start: date, end: date, *, store_root: Path = STORE_ROOT
+) -> dict[str, Any]:
+    """Separate audience, official Rakuten, billing, and profit evidence."""
+    if end < start:
+        raise GrowthMetricsError("trial end precedes trial start")
+    root = Path(store_root)
+    x_contents = [
+        item
+        for item in _content_entries(root)
+        if item.get("channel") == "x"
+        and start <= _parse_date(item.get("routine_date"), "routine_date") <= end
+    ]
+    affiliate = _entries_for_period(_affiliate_entries(root), start, end)
+    costs = _entries_for_period(_cost_entries(root), start, end)
+    rakuten_totals = {
+        field: _covered_metric_total(affiliate, field, start=start, end=end)
+        for field in AFFILIATE_METRICS
+    }
+    cost_totals = {
+        field: _covered_metric_total(costs, field, start=start, end=end)
+        for field in X_COST_METRICS
+    }
+    commission = rakuten_totals["confirmed_commission_yen"]
+    cost_yen = cost_totals["api_cost_yen"]
+    if isinstance(commission, int) and isinstance(cost_yen, int):
+        net_profit: int | str = commission - cost_yen
+        threshold_state = (
+            "passed" if commission >= 3 * cost_yen and net_profit >= 1000 else "failed"
+        )
+    else:
+        net_profit = UNMEASURED
+        threshold_state = UNMEASURED
+    confirmed_periods = sum(
+        isinstance(item.get("metrics", {}).get("confirmed_commission_yen"), int)
+        for item in affiliate
+    )
+    repeated = confirmed_periods >= 2
+    owner_review_eligible = threshold_state == "passed" and repeated
+    return {
+        "version": 1,
+        "trial_start": start.isoformat(),
+        "trial_end": end.isoformat(),
+        "x_public": {
+            "published_count": len(x_contents),
+            "metrics_by_window_hours": _x_metric_summary(x_contents, store_root=root),
+        },
+        "rakuten_official": {
+            "coverage_complete": _complete_period_coverage(affiliate, start, end),
+            "totals": rakuten_totals,
+            "confirmed_evidence_periods": confirmed_periods,
+        },
+        "x_api_cost": {
+            "coverage_complete": _complete_period_coverage(costs, start, end),
+            "totals": cost_totals,
+        },
+        "profit": {
+            "net_profit_yen": net_profit,
+            "criteria": "confirmed_commission_at_least_3x_api_cost_and_net_at_least_1000_yen",
+            "threshold_state": threshold_state,
+            "two_period_replication": repeated,
+        },
+        "attribution": "rakuten_associated_not_x_causal",
+        "decision": "owner_review_eligible" if owner_review_eligible else "keep_stopped",
+        "automatic_restart": False,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Maintain local ROOM/X growth evidence")
     parser.add_argument("--store-root", type=Path, default=STORE_ROOT)
@@ -753,6 +934,8 @@ def main() -> int:
     observe.add_argument("--input", type=Path, required=True)
     affiliate = sub.add_parser("import-affiliate")
     affiliate.add_argument("--input", type=Path, required=True)
+    x_cost = sub.add_parser("import-x-cost")
+    x_cost.add_argument("--input", type=Path, required=True)
     experiment = sub.add_parser("register-experiment")
     experiment.add_argument("--input", type=Path, required=True)
     evaluate = sub.add_parser("evaluate-experiment")
@@ -761,6 +944,9 @@ def main() -> int:
     weekly.add_argument("--week-start", required=True)
     monthly = sub.add_parser("monthly-report")
     monthly.add_argument("--month", required=True)
+    trial = sub.add_parser("trial-report")
+    trial.add_argument("--start", required=True)
+    trial.add_argument("--end", required=True)
     args = parser.parse_args()
     try:
         if args.command == "sync-room":
@@ -776,6 +962,8 @@ def main() -> int:
             result = import_observation(_read_json(args.input), store_root=args.store_root)
         elif args.command == "import-affiliate":
             result = import_affiliate_snapshot(_read_json(args.input), store_root=args.store_root)
+        elif args.command == "import-x-cost":
+            result = import_x_cost_snapshot(_read_json(args.input), store_root=args.store_root)
         elif args.command == "register-experiment":
             result = register_experiment(_read_json(args.input), store_root=args.store_root)
         elif args.command == "evaluate-experiment":
@@ -786,8 +974,14 @@ def main() -> int:
                 now=datetime.now(tz=JST),
                 store_root=args.store_root,
             )
-        else:
+        elif args.command == "monthly-report":
             result = build_monthly_review(args.month, store_root=args.store_root)
+        else:
+            result = build_trial_profit_review(
+                _parse_date(args.start, "start"),
+                _parse_date(args.end, "end"),
+                store_root=args.store_root,
+            )
     except GrowthMetricsError as exc:
         print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
         return 1
