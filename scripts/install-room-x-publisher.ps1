@@ -1,13 +1,5 @@
 [CmdletBinding()]
 param(
-    [string[]]$RunTimes = @(
-        "07:10", "07:20", "07:35",
-        "08:05", "08:12",
-        "09:10",
-        "12:05", "12:12",
-        "19:05", "19:12",
-        "20:10"
-    ),
     [switch]$Preview
 )
 
@@ -30,7 +22,8 @@ foreach ($path in @($python, $worker, $catalog, $policy)) {
 if ($Preview) {
     [pscustomobject]@{
         TaskName = $taskName
-        Times = ($RunTimes -join ", ")
+        Schedule = "Monday 09:10, Thursday 20:10"
+        Mode = "HelpfulOnlyRestartTrial"
         MultipleInstances = "IgnoreNew"
         StartWhenAvailable = $false
         ExecutionLimitMinutes = 10
@@ -59,15 +52,16 @@ $action = New-ScheduledTaskAction `
     -Execute $python `
     -Argument ('"{0}" --apply' -f $worker) `
     -WorkingDirectory $projectRoot
-$triggers = foreach ($runTime in $RunTimes) {
-    New-ScheduledTaskTrigger -Daily -At $runTime
-}
+$triggers = @(
+    New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Monday -At "09:10"
+    New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Thursday -At "20:10"
+)
 $task = New-ScheduledTask `
     -Action $action `
     -Trigger $triggers `
     -Principal $principal `
     -Settings $settings `
-    -Description "Official X API publisher: five demand-proof helpful posts and two reviewed ROOM-linked promotions per week."
+    -Description "Official X API publisher: two reviewed helpful posts per week during the bounded restart trial; promotions remain held."
 
 if (-not (Test-Path -LiteralPath $tokenStore)) {
     throw "X OAuth token store is not configured. Run the approved OAuth setup first."

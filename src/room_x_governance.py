@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Mapping
@@ -23,6 +24,19 @@ CONTROL_VERSION = 1
 CONTROL_MAX_AGE = timedelta(hours=24)
 AUTHORIZED_WRITER = "official_api"
 ACTIVE_CONTENT_POLICY_VERSION = "x-demand-proof-v3-20261204"
+APPROVED_REPOSITORY = "dai-kun811/rakuten-room-agent"
+APPROVED_ENVIRONMENT = "windows-production"
+APPROVAL_PACKAGE_PATHS = (
+    "config/room-x-publication-policy.json",
+    "config/room-x-helpful-cards.json",
+    "config/room-x-helpful-approvals.json",
+    "config/room-x-hashtag-strategy.json",
+    "src/room_x_content_planner.py",
+    "src/room_x_schedule_worker.py",
+    "src/room_x_publisher.py",
+    "src/room_x_governance.py",
+    "scripts/install-room-x-publisher.ps1",
+)
 AGE_TOKEN = re.compile(r"(?<!\d)([0-9]|10)(?:歳|才|さい)(?!\d)", re.IGNORECASE)
 
 
@@ -52,6 +66,46 @@ def load_publication_policy(path: Path) -> dict[str, Any]:
         raise XGovernanceError("X active content policy is missing or obsolete")
     if value.get("legacy_content_policy_action") != "reject":
         raise XGovernanceError("legacy X content must be rejected")
+    if value.get("approval_binding_required") is not True:
+        raise XGovernanceError("X publication approval binding must be required")
+    restart = value.get("restart_trial")
+    if not isinstance(restart, Mapping):
+        raise XGovernanceError("X restart trial policy is missing")
+    if (
+        restart.get("version") != 1
+        or restart.get("status") != "approved_helpful_only"
+        or restart.get("promotion_mode") != "hold_until_helpful_baseline_review"
+        or restart.get("auto_renew") is not False
+    ):
+        raise XGovernanceError("X restart trial policy is invalid")
+    active_weekdays = restart.get("active_weekdays")
+    if active_weekdays != [0, 3]:
+        raise XGovernanceError("X restart trial must use the reviewed Monday/Thursday cadence")
+    if restart.get("review_windows_hours") != [24, 72]:
+        raise XGovernanceError("X restart trial review windows are invalid")
+    if restart.get("maximum_posts") != 3:
+        raise XGovernanceError("X restart trial post limit is invalid")
+    if restart.get("publication_windows") != {"0": "09:10", "3": "20:10"}:
+        raise XGovernanceError("X restart trial publication windows are invalid")
+    try:
+        restart_start = datetime.fromisoformat(str(restart.get("start_date"))).date()
+        restart_end = datetime.fromisoformat(str(restart.get("end_date"))).date()
+    except ValueError as exc:
+        raise XGovernanceError("X restart trial dates are invalid") from exc
+    if restart_start.isoformat() != "2026-12-14" or restart_end.isoformat() != "2026-12-21":
+        raise XGovernanceError("X restart trial dates do not match the approved window")
+    retired = restart.get("retired_card_evidence")
+    if retired != [
+        {
+            "card_id": "proof-01-nursery-print",
+            "status": "posted_native",
+            "post_id": "2129191560285974877",
+            "post_url": "https://x.com/torao_akanavi/status/2129191560285974877",
+        }
+    ]:
+        raise XGovernanceError("X restart trial retired-card evidence is invalid")
+    if restart.get("monthly_budget_usd") != "3.00":
+        raise XGovernanceError("X restart trial budget must remain USD 3.00")
     audience = value.get("promotion_audience")
     if not isinstance(audience, Mapping):
         raise XGovernanceError("X promotion audience policy is missing")
@@ -78,6 +132,41 @@ def load_publication_policy(path: Path) -> dict[str, Any]:
     return value
 
 
+def current_repository_head(project_root: Path | None = None) -> str:
+    root = Path(project_root or Path(__file__).resolve().parents[1])
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise XGovernanceError("X approved repository HEAD cannot be verified") from exc
+    head = result.stdout.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise XGovernanceError("X approved repository HEAD is invalid")
+    return head
+
+
+def publication_package_digest(project_root: Path | None = None) -> str:
+    root = Path(project_root or Path(__file__).resolve().parents[1])
+    digest = hashlib.sha256()
+    for relative in APPROVAL_PACKAGE_PATHS:
+        path = root / relative
+        try:
+            payload = path.read_bytes()
+        except OSError as exc:
+            raise XGovernanceError(f"X publication package file is missing: {relative}") from exc
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(payload)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def _parse_timestamp(value: Any, field: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(str(value))
@@ -93,6 +182,8 @@ def validate_publication_control(
     policy: Mapping[str, Any],
     *,
     now: datetime,
+    repository_head: str | None = None,
+    package_digest: str | None = None,
 ) -> dict[str, Any]:
     """Require an enabled, fresh, single-writer control before any X write."""
 
@@ -119,6 +210,31 @@ def validate_publication_control(
     age = current.astimezone(JST) - checked_at.astimezone(JST)
     if age < timedelta(0) or age > CONTROL_MAX_AGE:
         raise XGovernanceError("native X schedule attestation is stale")
+    approval = value.get("approval")
+    if not isinstance(approval, Mapping):
+        raise XGovernanceError("X publication approval binding is missing")
+    if approval.get("repository") != APPROVED_REPOSITORY:
+        raise XGovernanceError("X publication approval repository does not match")
+    if approval.get("environment") != APPROVED_ENVIRONMENT:
+        raise XGovernanceError("X publication approval environment does not match")
+    approved_head = str(approval.get("head_sha", "")).lower()
+    live_head = (repository_head or current_repository_head()).lower()
+    if approved_head != live_head:
+        raise XGovernanceError("X publication approval HEAD does not match")
+    approved_digest = str(approval.get("package_sha256", "")).lower()
+    live_digest = (package_digest or publication_package_digest()).lower()
+    if approved_digest != live_digest:
+        raise XGovernanceError("X publication approval package digest does not match")
+    expires_at = _parse_timestamp(approval.get("expires_at"), "approval expires_at")
+    if current.astimezone(JST) > expires_at.astimezone(JST):
+        raise XGovernanceError("X publication approval has expired")
+    restart = policy.get("restart_trial")
+    if not isinstance(restart, Mapping):
+        raise XGovernanceError("X restart trial policy is missing")
+    if approval.get("trial_end") != restart.get("end_date"):
+        raise XGovernanceError("X publication approval trial end does not match")
+    if approval.get("maximum_posts") != restart.get("maximum_posts"):
+        raise XGovernanceError("X publication approval post limit does not match")
     return value
 
 

@@ -14,6 +14,7 @@ from room_x_governance import (
     XGovernanceError,
     load_publication_policy,
     promotion_audience_fit,
+    publication_package_digest,
     room_content_id,
     validate_promotion_binding,
     validate_publication_control,
@@ -39,6 +40,15 @@ class RoomXGovernanceTest(unittest.TestCase):
                 "scheduled_count": 0,
                 "checked_at": self.now.isoformat(),
             },
+            "approval": {
+                "repository": "dai-kun811/rakuten-room-agent",
+                "environment": "windows-production",
+                "head_sha": "a" * 40,
+                "package_sha256": publication_package_digest(),
+                "expires_at": "2026-12-21T23:59:59+09:00",
+                "trial_end": "2026-12-21",
+                "maximum_posts": 3,
+            },
         }
         value.update(updates)
         path = root / "control.json"
@@ -49,7 +59,7 @@ class RoomXGovernanceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             root = Path(temporary)
             value = validate_publication_control(
-                self._control(root), self.policy, now=self.now
+                self._control(root), self.policy, now=self.now, repository_head="a" * 40
             )
             self.assertEqual(value["state"], "enabled")
             with self.assertRaisesRegex(XGovernanceError, "scheduled posts remain"):
@@ -63,6 +73,7 @@ class RoomXGovernanceTest(unittest.TestCase):
                     ),
                     self.policy,
                     now=self.now,
+                    repository_head="a" * 40,
                 )
 
     def test_control_rejects_frozen_unresolved_and_stale_state(self) -> None:
@@ -70,11 +81,11 @@ class RoomXGovernanceTest(unittest.TestCase):
             root = Path(temporary)
             with self.assertRaisesRegex(XGovernanceError, "frozen"):
                 validate_publication_control(
-                    self._control(root, state="frozen"), self.policy, now=self.now
+                    self._control(root, state="frozen"), self.policy, now=self.now, repository_head="a" * 40
                 )
             with self.assertRaisesRegex(XGovernanceError, "not been resolved"):
                 validate_publication_control(
-                    self._control(root, incident_status="open"), self.policy, now=self.now
+                    self._control(root, incident_status="open"), self.policy, now=self.now, repository_head="a" * 40
                 )
             with self.assertRaisesRegex(XGovernanceError, "stale"):
                 validate_publication_control(
@@ -87,6 +98,39 @@ class RoomXGovernanceTest(unittest.TestCase):
                     ),
                     self.policy,
                     now=self.now,
+                    repository_head="a" * 40,
+                )
+
+    def test_control_binds_repository_head_package_and_expiry(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            root = Path(temporary)
+            with self.assertRaisesRegex(XGovernanceError, "HEAD does not match"):
+                validate_publication_control(
+                    self._control(root), self.policy, now=self.now, repository_head="b" * 40
+                )
+            with self.assertRaisesRegex(XGovernanceError, "package digest"):
+                validate_publication_control(
+                    self._control(root),
+                    self.policy,
+                    now=self.now,
+                    repository_head="a" * 40,
+                    package_digest="b" * 64,
+                )
+            expired = self._control(
+                root,
+                approval={
+                    "repository": "dai-kun811/rakuten-room-agent",
+                    "environment": "windows-production",
+                    "head_sha": "a" * 40,
+                    "package_sha256": publication_package_digest(),
+                    "expires_at": "2026-12-01T23:59:59+09:00",
+                    "trial_end": "2026-12-21",
+                    "maximum_posts": 3,
+                },
+            )
+            with self.assertRaisesRegex(XGovernanceError, "expired"):
+                validate_publication_control(
+                    expired, self.policy, now=self.now, repository_head="a" * 40
                 )
 
     def test_audience_gate_accepts_account_fit_and_rejects_infant_only_types(self) -> None:

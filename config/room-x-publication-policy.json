@@ -6,6 +6,31 @@
   "minimum_reviewed_helpful_cards": 5,
   "promotion_release_mode": "hold_until_product_specific_v3_copy_and_visual_are_reviewed",
   "native_scheduled_posts_allowed": false,
+  "approval_binding_required": true,
+  "restart_trial": {
+    "version": 1,
+    "status": "approved_helpful_only",
+    "start_date": "2026-12-14",
+    "end_date": "2026-12-21",
+    "active_weekdays": [0, 3],
+    "publication_windows": {
+      "0": "09:10",
+      "3": "20:10"
+    },
+    "promotion_mode": "hold_until_helpful_baseline_review",
+    "review_windows_hours": [24, 72],
+    "maximum_posts": 3,
+    "retired_card_evidence": [
+      {
+        "card_id": "proof-01-nursery-print",
+        "status": "posted_native",
+        "post_id": "2129191560285974877",
+        "post_url": "https://x.com/torao_akanavi/status/2129191560285974877"
+      }
+    ],
+    "monthly_budget_usd": "3.00",
+    "auto_renew": false
+  },
   "promotion_audience": {
     "age_evidence_product_types": [
       "baby_sleep",

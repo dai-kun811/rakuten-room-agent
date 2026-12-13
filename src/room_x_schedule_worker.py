@@ -162,6 +162,27 @@ def load_reviewed_helpful_cards(
         merged["hashtag_decision"] = decision
         merged["hashtag_reason"] = reason
         merged_cards.append(merged)
+    retired_ids = set()
+    restart_trial = publication_policy.get("restart_trial")
+    if isinstance(restart_trial, Mapping):
+        raw_evidence = restart_trial.get("retired_card_evidence", [])
+        if not isinstance(raw_evidence, list) or any(
+            not isinstance(item, Mapping)
+            or item.get("status") != "posted_native"
+            or not str(item.get("post_id", "")).isdigit()
+            or not str(item.get("post_url", "")).startswith("https://x.com/torao_akanavi/status/")
+            for item in raw_evidence
+        ):
+            raise XScheduleError("restart trial retired helpful-card evidence is invalid")
+        raw_retired = [str(item.get("card_id", "")) for item in raw_evidence]
+        if not isinstance(raw_retired, list) or any(
+            not isinstance(item, str) or not item.strip() for item in raw_retired
+        ):
+            raise XScheduleError("restart trial retired helpful cards are invalid")
+        retired_ids = set(raw_retired)
+    merged_cards = [card for card in merged_cards if card["card_id"] not in retired_ids]
+    if not merged_cards:
+        raise XScheduleError("restart trial has no non-duplicate reviewed helpful cards")
     payload = dict(catalog)
     payload["quality_policy_version"] = HELPFUL_QUALITY_POLICY_VERSION
     payload["cards"] = merged_cards
@@ -646,6 +667,31 @@ def run_once(*, now: datetime, apply: bool) -> dict[str, Any]:
 
     local = now.astimezone(JST)
     publication_policy = load_publication_policy(PUBLICATION_POLICY_PATH)
+    restart_trial = publication_policy.get("restart_trial")
+    if not isinstance(restart_trial, Mapping):
+        raise XScheduleError("X restart trial policy is missing")
+    try:
+        restart_start = date.fromisoformat(str(restart_trial.get("start_date", "")))
+        restart_end = date.fromisoformat(str(restart_trial.get("end_date", "")))
+    except ValueError as exc:
+        raise XScheduleError("X restart trial dates are invalid") from exc
+    if local.date() < restart_start:
+        return {"status": "trial_not_started", "start_date": restart_start.isoformat()}
+    if local.date() > restart_end:
+        return {"status": "trial_complete", "end_date": restart_end.isoformat()}
+    active_weekdays = restart_trial.get("active_weekdays")
+    if not isinstance(active_weekdays, list) or any(
+        isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 6
+        for value in active_weekdays
+    ):
+        raise XScheduleError("X restart trial weekdays are invalid")
+    if local.weekday() not in active_weekdays:
+        return {
+            "status": "not_scheduled",
+            "reason": "data-driven helpful-only restart cadence",
+        }
+    if local.weekday() in PROMO_WEEKDAYS:
+        raise XScheduleError("X promotions remain held during the helpful-only restart trial")
     if apply:
         validate_publication_control(
             PUBLICATION_CONTROL_PATH,

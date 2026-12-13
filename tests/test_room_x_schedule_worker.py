@@ -74,7 +74,24 @@ def manifest(day: date) -> dict[str, object]:
 
 
 class RoomXScheduleWorkerTest(unittest.TestCase):
-    def test_promotion_plan_reads_current_fenced_generation_artifact(self) -> None:
+    def test_restart_trial_posts_only_on_reviewed_monday_thursday_cadence(self) -> None:
+        with patch(
+            "room_x_schedule_worker.load_publication_policy",
+            return_value={
+                "restart_trial": {
+                    "start_date": "2026-12-14",
+                    "end_date": "2026-12-21",
+                    "active_weekdays": [0, 3],
+                }
+            },
+        ):
+            result = run_once(
+                now=datetime(2026, 12, 15, 9, 10, tzinfo=JST),
+                apply=False,
+            )
+        self.assertEqual(result["status"], "not_scheduled")
+
+    def test_restart_trial_holds_saturday_promotion_before_artifact_fetch(self) -> None:
         day = date(2026, 11, 14)
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary, patch(
             "room_x_schedule_worker.X_STATE_ROOT", Path(temporary)
@@ -91,11 +108,8 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
                 apply=False,
             )
 
-        self.assertEqual(result["status"], "planned_waiting")
-        fetch_manifest.assert_called_once()
-        kwargs = fetch_manifest.call_args.kwargs
-        self.assertEqual(kwargs["workflow_file"], "room-fenced-recovery.yml")
-        self.assertEqual(kwargs["artifact_name_prefix"], "room-fenced-recovery-")
+        self.assertEqual(result["status"], "trial_not_started")
+        fetch_manifest.assert_not_called()
 
     def test_profit_trial_gate_accepts_only_bounded_three_dollar_window(self) -> None:
         value = validate_profit_trial_gate(
@@ -134,11 +148,10 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
     def test_reviewed_catalog_contains_full_active_v3_professional_backlog(self) -> None:
         catalog = load_reviewed_helpful_cards()
         self.assertEqual(catalog["quality_policy_version"], "x-demand-proof-v3-20261204")
-        self.assertEqual(len(catalog["cards"]), 5)
+        self.assertEqual(len(catalog["cards"]), 4)
         self.assertEqual(
             {card["card_id"] for card in catalog["cards"]},
             {
-                "proof-01-nursery-print",
                 "compare-01-portable-toilet-seat",
                 "compare-02-kids-camera",
                 "compare-03-name-labels",
@@ -156,6 +169,10 @@ class RoomXScheduleWorkerTest(unittest.TestCase):
             )
             self.assertIsNone(card["question"])
             self.assertTrue(Path(card["visual_path"]).is_file())
+        self.assertNotIn(
+            "proof-01-nursery-print",
+            {card["card_id"] for card in catalog["cards"]},
+        )
         snapshot = {
             "version": 1,
             "plan_date": "2026-12-04",
