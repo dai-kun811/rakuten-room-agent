@@ -15,6 +15,7 @@ from room_operation_contract import (
     ReasonCode,
     SlotStatus,
     TransitionError,
+    RetryBudget,
 )
 from room_state_store import (
     DEFAULT_RETRY_BUDGET,
@@ -59,6 +60,31 @@ class RoomStateStoreTests(unittest.TestCase):
                 recovery_id="production-20261009-quality2", routine_date="2026-10-09",
                 old_run_id="37579267266", expected_head_sha="c" * 40,
                 revision=302, owner_id="phase8-quality2", now=NOW,
+            )
+
+    def test_explicit_three_run_budget_allows_only_one_additional_recovery(self) -> None:
+        budget = RetryBudget(actions_recovery_runs=3)
+        for index in range(3):
+            self.store.reserve_recovery_control(
+                recovery_id=f"production-20261006-fix{index}",
+                routine_date="2026-10-06",
+                old_run_id="37579267266",
+                expected_head_sha=chr(ord("a") + index) * 40,
+                revision=300 + index,
+                owner_id=f"phase8-{index}",
+                budget=budget,
+                now=NOW,
+            )
+        with self.assertRaises(RetryBudgetExhausted):
+            self.store.reserve_recovery_control(
+                recovery_id="production-20261006-fix3",
+                routine_date="2026-10-06",
+                old_run_id="37579267266",
+                expected_head_sha="d" * 40,
+                revision=303,
+                owner_id="phase8-3",
+                budget=budget,
+                now=NOW,
             )
 
     def setUp(self) -> None:

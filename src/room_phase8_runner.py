@@ -10,13 +10,14 @@ import subprocess
 import uuid
 import zipfile
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Mapping
 
 from local_room_worker import REPO_API, github_headers, github_token
 from room_operation_contract import (
+    DEFAULT_RETRY_BUDGET,
     JST,
     POST_SLOTS,
     ReasonCode,
@@ -269,10 +270,22 @@ def _remote_main_head(session: Any, headers: Mapping[str, str]) -> str:
 
 
 def generation_fence(
-    store: RoomStateStore, now: datetime, replacement_id: str | None = None
+    store: RoomStateStore,
+    now: datetime,
+    replacement_id: str | None = None,
+    *,
+    allow_third_recovery: bool = False,
 ) -> GenerationFence:
     day = routine_date_jst(now).isoformat()
     recovery_id = replacement_id or f"production-{day.replace('-', '')}"
+    budget = DEFAULT_RETRY_BUDGET
+    if allow_third_recovery:
+        expected_id = f"production-{day.replace('-', '')}-fix2"
+        if replacement_id != expected_id:
+            raise RuntimeError(
+                "third recovery requires the date-bound fix2 recovery id"
+            )
+        budget = replace(DEFAULT_RETRY_BUDGET, actions_recovery_runs=3)
     existing = store.get_recovery_control(recovery_id) if replacement_id else store.latest_recovery_control(day)
     if existing is None:
         head = _git_head()
@@ -285,6 +298,7 @@ def generation_fence(
             expected_head_sha=head,
             revision=revision,
             owner_id=owner,
+            budget=budget,
             lease_seconds=86400,
             now=now,
         )
@@ -686,7 +700,14 @@ def audit_day(store: RoomStateStore, ledger_path: Path, routine_date: str, *, sy
     return {"routine_date": routine_date, "ok": not errors, "errors": errors}
 
 
-def run(*, now: datetime, apply: bool, session: Any, replacement_id: str | None = None) -> dict[str, Any]:
+def run(
+    *,
+    now: datetime,
+    apply: bool,
+    session: Any,
+    replacement_id: str | None = None,
+    allow_third_recovery: bool = False,
+) -> dict[str, Any]:
     day = routine_date_jst(now).isoformat()
     sanitized_heartbeat(
         ORCHESTRATOR_HEARTBEAT_PATH,
@@ -712,7 +733,12 @@ def run(*, now: datetime, apply: bool, session: Any, replacement_id: str | None 
         store.initialize()
         store.import_legacy_ledger(LEDGER_PATH, now=now)
         store.expire_previous_days(day, now=now)
-        fence = generation_fence(store, now, replacement_id)
+        fence = generation_fence(
+            store,
+            now,
+            replacement_id,
+            allow_third_recovery=allow_third_recovery,
+        )
         headers = github_headers(github_token())
         dispatched = dispatch_generation_once(
             session, headers=headers, store=store, fence=fence, now=now
@@ -787,6 +813,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Unified Phase 8 ROOM orchestrator")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--replacement-id", default="")
+    parser.add_argument("--allow-third-recovery", action="store_true")
     args = parser.parse_args()
     STATE_ROOT.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -799,6 +826,7 @@ def main() -> int:
             result = run(
                 now=datetime.now(tz=JST), apply=args.apply, session=session,
                 replacement_id=args.replacement_id or None,
+                allow_third_recovery=args.allow_third_recovery,
             )
         logging.info("Phase 8 result: %s", json.dumps(result, ensure_ascii=False))
         return 0 if result["status"] not in {

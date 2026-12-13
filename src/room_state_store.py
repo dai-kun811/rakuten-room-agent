@@ -288,6 +288,7 @@ class RoomStateStore:
         expected_head_sha: str,
         revision: int,
         owner_id: str,
+        budget: RetryBudget = DEFAULT_RETRY_BUDGET,
         lease_seconds: int = 3600,
         now: datetime | None = None,
     ) -> None:
@@ -305,7 +306,7 @@ class RoomStateStore:
                 "SELECT COUNT(*) AS count FROM recovery_controls WHERE routine_date = ?",
                 (day,),
             ).fetchone()["count"]
-            if int(consumed) >= DEFAULT_RETRY_BUDGET.actions_recovery_runs:
+            if int(consumed) >= budget.actions_recovery_runs:
                 raise RetryBudgetExhausted("daily generation recovery budget exhausted")
             existing = connection.execute(
                 "SELECT 1 FROM recovery_controls WHERE recovery_id = ?", (recovery_id,)

@@ -492,6 +492,38 @@ class RoomPhase8RunnerTests(unittest.TestCase):
             self.assertEqual(fence.revision, 301)
             self.assertEqual(fence.head_sha, "b" * 40)
 
+    def test_third_recovery_is_date_bound_and_keeps_fourth_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            store = RoomStateStore(Path(temp) / "operations.db")
+            for recovery_id, revision in (
+                ("production-20261009", 300),
+                ("production-20261009-fix1", 301),
+            ):
+                store.reserve_recovery_control(
+                    recovery_id=recovery_id,
+                    routine_date="2026-10-09",
+                    old_run_id="37579267266",
+                    expected_head_sha="a" * 40,
+                    revision=revision,
+                    owner_id=recovery_id,
+                    now=NOW,
+                )
+            with patch("room_phase8_runner._git_head", return_value="c" * 40):
+                fence = generation_fence(
+                    store,
+                    NOW,
+                    "production-20261009-fix2",
+                    allow_third_recovery=True,
+                )
+            self.assertEqual(fence.revision, 302)
+            with self.assertRaisesRegex(RuntimeError, "date-bound fix2"):
+                generation_fence(
+                    store,
+                    NOW,
+                    "production-20261009-fix3",
+                    allow_third_recovery=True,
+                )
+
     def test_dispatch_is_durable_and_happens_only_once(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
