@@ -17,6 +17,7 @@ from main import (
     SEARCH_KEYWORDS_PER_CATEGORY,
     SEARCH_PAGES_PER_KEYWORD,
     TARGET_READY_POSTS,
+    REVENUE_SOFT_PREFERRED_TYPES,
     apply_recovery_reuse,
     apply_recovery_history_reuse,
     diversify_products,
@@ -244,6 +245,46 @@ class MainSelectionTest(unittest.TestCase):
         self.assertEqual(
             {selection_axis(item) for item in selected},
             {"daily_need", "pain_solver", "discovery"},
+        )
+
+    def test_revenue_signal_is_soft_and_preserves_three_slot_variety(self) -> None:
+        self.assertEqual(REVENUE_SOFT_PREFERRED_TYPES, {"stroller_storage"})
+        candidates = [
+            scored("ベビーカーバッグ 大容量 6ポケット", "https://example.com/stroller", 70),
+            scored("おしりふき 厚手 80枚", "https://example.com/wipes", 100),
+            scored("マグネットブロック 48ピース", "https://example.com/blocks", 90),
+            scored("授乳ライト ホワイトノイズ", "https://example.com/light", 80),
+        ]
+
+        selected = diversify_products(candidates, recent_history=[], limit=TARGET_READY_POSTS)
+        selected_types = [classify_product_type(item.product) for item in selected]
+
+        self.assertEqual(len(selected), len(POST_SLOTS))
+        self.assertIn("stroller_storage", selected_types)
+        self.assertEqual(len(set(selected_types)), len(POST_SLOTS))
+
+    def test_recent_variety_beats_revenue_soft_preference(self) -> None:
+        candidates = [
+            scored("ベビーカーバッグ 大容量 6ポケット", "https://example.com/stroller", 120),
+            scored("おしりふき 厚手 80枚", "https://example.com/wipes", 100),
+            scored("マグネットブロック 48ピース", "https://example.com/blocks", 90),
+            scored("授乳ライト ホワイトノイズ", "https://example.com/light", 80),
+        ]
+        recent_history = [
+            {"日付": f"2026-12-0{day}", "商品タイプ": "stroller_storage", "ステータス": "posted"}
+            for day in range(4, 8)
+        ]
+
+        selected = diversify_products(
+            candidates,
+            recent_history,
+            limit=TARGET_READY_POSTS,
+            today=date(2026, 12, 8),
+        )
+
+        self.assertNotIn(
+            "stroller_storage",
+            [classify_product_type(item.product) for item in selected],
         )
 
     def test_posted_history_urls_are_normalized_for_candidate_exclusion(self) -> None:

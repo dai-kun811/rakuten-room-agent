@@ -17,6 +17,7 @@ from room_growth_metrics import (
     build_monthly_review,
     build_trial_profit_review,
     build_weekly_review,
+    buyer_need_cluster,
     evaluate_experiment,
     import_affiliate_snapshot,
     import_observation,
@@ -245,6 +246,26 @@ class RoomGrowthMetricsTest(unittest.TestCase):
                     store_root=root / "store",
                 )
 
+    def test_buyer_need_cluster_corrects_historical_hipseat_misclassification(self) -> None:
+        self.assertEqual(
+            buyer_need_cluster(
+                {
+                    "product_name": "ヒップシート 収納ポケット 耐荷重20kg",
+                    "product_type": "wipes",
+                }
+            ),
+            "outing_support",
+        )
+        self.assertEqual(
+            buyer_need_cluster(
+                {
+                    "product_name": "厚手 おしりふき 80枚",
+                    "product_type": "wipes",
+                }
+            ),
+            "daily_stock",
+        )
+
     def test_experiment_changes_one_factor_and_never_auto_standardizes(self) -> None:
         with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
             root = Path(temporary)
@@ -309,8 +330,14 @@ class RoomGrowthMetricsTest(unittest.TestCase):
                 store_root=root / "store",
             )
             self.assertEqual(weekly["causal_winners"], [])
+            self.assertIn("rakuten_official", weekly)
+            self.assertEqual(
+                weekly["rakuten_official"]["totals"]["clicks"],
+                UNMEASURED,
+            )
             monthly = build_monthly_review("2026-11", store_root=root / "store")
             self.assertEqual(monthly["strategy_state"], "insufficient_confirmed_periods")
+            self.assertIn("associated_order_need_clusters", monthly)
             self.assertFalse(monthly["automatic_strategy_change"])
 
     def test_trial_profit_review_separates_evidence_and_never_auto_restarts(self) -> None:

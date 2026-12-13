@@ -664,6 +664,90 @@ def _affiliate_entries(store_root: Path) -> list[Mapping[str, Any]]:
     return [value for path in sorted(root.glob("*.json")) if isinstance((value := _read_json(path)), Mapping)]
 
 
+OUTING_SUPPORT_NAME_TERMS = (
+    "ヒップシート",
+    "hipseat",
+    "hip seat",
+    "抱っこ紐",
+    "抱っこひも",
+    "だっこ紐",
+    "だっこひも",
+    "ベビーキャリア",
+    "ベビーキャリー",
+    "baby carrier",
+    "スリング",
+)
+
+
+def buyer_need_cluster(content: Mapping[str, Any]) -> str:
+    """Classify the sold item by buyer need without trusting a stale type label.
+
+    Historical manifests can contain a product-type mistake.  The sold-item
+    name takes precedence for carrier products so an old hip-seat order is not
+    reported as wipes merely because its storage pocket mentioned wipes.
+    """
+    product_name = str(content.get("product_name", "")).lower()
+    product_type = str(content.get("product_type", ""))
+    if any(term in product_name for term in OUTING_SUPPORT_NAME_TERMS):
+        return "outing_support"
+    if product_type == "stroller_storage":
+        return "outing_support"
+    if product_type in {"wipes", "diaper", "formula"}:
+        return "daily_stock"
+    if product_type in {
+        "swaddle",
+        "nursing_support",
+        "baby_bedding",
+        "baby_care",
+        "baby_sleep",
+        "soothing_plush",
+        "sleep_light",
+    }:
+        return "care_and_sleep"
+    if product_type in {
+        "sound_blocks",
+        "wooden_blocks",
+        "magnetic_blocks",
+        "baby_walker_toy",
+        "activity_cube",
+        "ring_toy",
+        "kids_camera",
+    }:
+        return "play_and_learning"
+    return "UNCLASSIFIED"
+
+
+def _associated_order_summary(
+    entries: Iterable[Mapping[str, Any]],
+    content_by_id: Mapping[str, Mapping[str, Any]],
+) -> tuple[Counter[str], Counter[str], Counter[str]]:
+    product_types: Counter[str] = Counter()
+    need_clusters: Counter[str] = Counter()
+    statuses: Counter[str] = Counter()
+    for snapshot in entries:
+        for order in snapshot.get("orders", []):
+            status = str(order.get("status", ""))
+            statuses[status or "UNKNOWN"] += 1
+            if status == "rejected":
+                continue
+            matches = order.get("matching_room_content_ids", [])
+            matched_contents = [
+                content_by_id[item]
+                for item in matches
+                if item in content_by_id
+            ]
+            types = {
+                str(content.get("product_type", "UNCLASSIFIED"))
+                for content in matched_contents
+            }
+            clusters = {buyer_need_cluster(content) for content in matched_contents}
+            for product_type in types or {"UNATTRIBUTED"}:
+                product_types[product_type] += 1
+            for cluster in clusters or {"UNATTRIBUTED"}:
+                need_clusters[cluster] += 1
+    return product_types, need_clusters, statuses
+
+
 def build_weekly_review(
     week_start: date,
     *,
@@ -702,6 +786,27 @@ def build_weekly_review(
                         store_root=store_root,
                     )
                 )
+    affiliate_entries = _entries_for_period(
+        _affiliate_entries(Path(store_root)),
+        week_start,
+        week_end,
+    )
+    content_by_id = {
+        str(item["content_id"]): item for item in _content_entries(Path(store_root))
+    }
+    associated_types, associated_clusters, order_statuses = _associated_order_summary(
+        affiliate_entries,
+        content_by_id,
+    )
+    official_totals = {
+        field: _covered_metric_total(
+            affiliate_entries,
+            field,
+            start=week_start,
+            end=week_end,
+        )
+        for field in AFFILIATE_METRICS
+    }
     return {
         "version": 1,
         "week_start": week_start.isoformat(),
@@ -710,6 +815,18 @@ def build_weekly_review(
         "room_product_type_counts": dict(sorted(category_counts.items())),
         "missing_observations": missing,
         "experiment_results": experiment_results,
+        "rakuten_official": {
+            "period_coverage_complete": _complete_period_coverage(
+                affiliate_entries,
+                week_start,
+                week_end,
+            ),
+            "totals": official_totals,
+            "associated_order_product_types": dict(sorted(associated_types.items())),
+            "associated_order_need_clusters": dict(sorted(associated_clusters.items())),
+            "order_statuses": dict(sorted(order_statuses.items())),
+            "attribution": "associated_not_causal",
+        },
         "facts": True,
         "causal_winners": [],
         "decision_rule": "change_one_factor_and_require_replication",
@@ -746,7 +863,10 @@ def build_monthly_review(month: str, *, store_root: Path = STORE_ROOT) -> dict[s
             else UNMEASURED
         )
     content_by_id = {str(item["content_id"]): item for item in _content_entries(Path(store_root))}
-    product_types: Counter[str] = Counter()
+    product_types, need_clusters, _order_statuses = _associated_order_summary(
+        entries,
+        content_by_id,
+    )
     sales_bands: Counter[str] = Counter()
     confirmed_periods: set[str] = set()
     for snapshot in entries:
@@ -757,14 +877,6 @@ def build_monthly_review(month: str, *, store_root: Path = STORE_ROOT) -> dict[s
             sales_bands[_sales_band(order.get("sales_yen"))] += 1
             if order.get("status") == "confirmed":
                 snapshot_has_confirmed_order = True
-            matches = order.get("matching_room_content_ids", [])
-            types = {
-                str(content_by_id[item].get("product_type", "UNCLASSIFIED"))
-                for item in matches
-                if item in content_by_id
-            }
-            for product_type in types or {"UNATTRIBUTED"}:
-                product_types[product_type] += 1
         if snapshot_has_confirmed_order:
             confirmed_periods.add(
                 f"{snapshot.get('period_start', '')}_{snapshot.get('period_end', '')}"
@@ -774,6 +886,7 @@ def build_monthly_review(month: str, *, store_root: Path = STORE_ROOT) -> dict[s
         "month": month,
         "official_totals": totals,
         "associated_order_product_types": dict(sorted(product_types.items())),
+        "associated_order_need_clusters": dict(sorted(need_clusters.items())),
         "order_sales_bands": dict(sorted(sales_bands.items())),
         "attribution": "associated_not_causal",
         "strategy_state": (

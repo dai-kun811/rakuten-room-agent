@@ -41,6 +41,11 @@ LOGGER = logging.getLogger("rakuten-room-agent")
 POST_SLOTS = ("morning", "noon", "evening")
 TARGET_READY_POSTS = len(POST_SLOTS)
 WEEKLY_PRODUCT_TYPE_SOFT_CAP = 4
+# Official affiliate evidence currently points to outing-support products, but
+# the sample is still small.  Use this only as a tie-breaker after the rolling
+# seven-day diversity signals; it must never bypass the weekly soft cap,
+# quality gates, or the one-ready-item-per-product-type rule.
+REVENUE_SOFT_PREFERRED_TYPES = {"stroller_storage"}
 SEARCH_KEYWORDS_PER_CATEGORY = 6
 SEARCH_PAGES_PER_KEYWORD = 3
 # Most normal runs stop after the first three ready items.  When quality
@@ -551,6 +556,9 @@ def diversify_products(
             0 if is_supported_room_product(item.product) else 1,
             seven_day_types[classify_product_type(item.product)],
             last_used_ordinal.get(classify_product_type(item.product), 0),
+            0
+            if classify_product_type(item.product) in REVENUE_SOFT_PREFERRED_TYPES
+            else 1,
             recent_types[classify_product_type(item.product)],
             recent_axes[selection_axis(item)],
             -item.total_score,

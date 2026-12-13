@@ -2117,15 +2117,15 @@ def remove_intention_phrases(text: str) -> str:
 
 def listing_teaser(attributes: ProductAttributes) -> str:
     contexts = {
-        "wipes": "食後やおむつ替えの補充",
-        "swaddle": "夜の着替え準備",
-        "nursing_support": "授乳まわり",
+        "wipes": "食後やおむつ替えで切らさない",
+        "swaddle": "夜の着替えを迷わない",
+        "nursing_support": "授乳前の準備を減らす",
         "baby_bedding": "寝かしつけ前の寝具準備",
-        "baby_care": "毎日のケア",
-        "baby_sleep": "夜のお世話",
+        "baby_care": "毎日のケアをまとめる",
+        "baby_sleep": "夜のお世話を短くする",
         "soothing_plush": "寝る前時間",
-        "diaper": "毎日のおむつ補充",
-        "formula": "夜の授乳ストック準備",
+        "diaper": "毎日のおむつを切らさない",
+        "formula": "夜の授乳ストックを切らさない",
         "sound_blocks": "おうちで音遊び",
         "wooden_blocks": "はじめての遊び",
         "magnetic_blocks": "組み立て遊び",
@@ -2134,7 +2134,7 @@ def listing_teaser(attributes: ProductAttributes) -> str:
         "ring_toy": "指先を使う室内遊び",
         "kids_camera": "子ども目線の思い出",
         "sleep_light": "夜のお世話準備",
-        "stroller_storage": "外出荷物の整理",
+        "stroller_storage": "外出で荷物をすぐ取り出す",
     }
     label = attributes.short_product_label
     context = contexts.get(attributes.product_type, "使う場面")
@@ -3452,6 +3452,8 @@ def validate_post(
         errors.append("商品名ノイズが残っている")
     if not re.match(r"^【[^】]{10,35}】", post.body):
         errors.append("listing_teaser_missing: 投稿文冒頭の一覧見出しがない")
+    elif not post.body.startswith(f"【{attributes.short_product_label}｜"):
+        errors.append("mobile_first_lead_missing: 商品種類と悩みを冒頭で判別できない")
     if combined.startswith(("、", "!", "！", "<", "＜")) or post.body.startswith(("、", "!", "！", "<", "＜")):
         errors.append("文頭が読点または記号")
     sentences = split_sentences(post.body)
