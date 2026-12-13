@@ -18,6 +18,7 @@ from typing import Any, Mapping
 from local_room_worker import REPO_API, github_headers, github_token
 from room_operation_contract import (
     DEFAULT_RETRY_BUDGET,
+    IncidentStatus,
     JST,
     POST_SLOTS,
     ReasonCode,
@@ -594,6 +595,74 @@ def record_generation_incidents(
     return incidents
 
 
+def resolve_superseded_generation_incidents(
+    store: RoomStateStore,
+    manifest: Mapping[str, Any],
+    *,
+    now: datetime,
+) -> list[str]:
+    """Resolve older generation-quality incidents proven fixed by this manifest."""
+    day = str(manifest["routine_date_jst"])
+    revision = int(manifest["revision"])
+    ready_slots = {
+        slot for slot in POST_SLOTS if manifest["slots"][slot]["status"] == "ready"
+    }
+    resolved: list[str] = []
+    for incident in store.export_snapshot(day)["incidents"]:
+        if str(incident.get("slot", "")) not in ready_slots:
+            continue
+        if str(incident.get("component", "")).startswith("generation_run:") is False:
+            continue
+        if str(incident.get("reason_code", "")) not in {
+            ReasonCode.QUALITY_POOL_EXHAUSTED.value,
+            ReasonCode.COPY_VALIDATION_REGRESSION.value,
+        }:
+            continue
+        prior_revision = incident.get("manifest_revision")
+        if prior_revision is None or int(prior_revision) >= revision:
+            continue
+        incident_id = str(incident["incident_id"])
+        status = IncidentStatus(str(incident["status"]))
+        note = f"superseded by quality-passed manifest revision {revision}"
+        if status is IncidentStatus.OPEN:
+            store.transition_incident(
+                incident_id,
+                expected_status=status,
+                target_status=IncidentStatus.CODEX_QUEUED,
+                next_action=note,
+                now=now,
+            )
+            status = IncidentStatus.CODEX_QUEUED
+        if status is IncidentStatus.CODEX_QUEUED:
+            store.transition_incident(
+                incident_id,
+                expected_status=status,
+                target_status=IncidentStatus.CODEX_WORKING,
+                next_action=note,
+                now=now,
+            )
+            status = IncidentStatus.CODEX_WORKING
+        if status is IncidentStatus.CODEX_WORKING:
+            store.transition_incident(
+                incident_id,
+                expected_status=status,
+                target_status=IncidentStatus.VALIDATING,
+                next_action=note,
+                now=now,
+            )
+            status = IncidentStatus.VALIDATING
+        if status in {IncidentStatus.AUTO_RECOVERING, IncidentStatus.VALIDATING}:
+            store.transition_incident(
+                incident_id,
+                expected_status=status,
+                target_status=IncidentStatus.RESOLVED,
+                next_action=note,
+                now=now,
+            )
+            resolved.append(incident_id)
+    return resolved
+
+
 def record_generation_unavailable(
     store: RoomStateStore,
     fence: GenerationFence,
@@ -774,6 +843,9 @@ def run(
         )
         store.accept_manifest(manifest, now=now)
         incident_ids = record_generation_incidents(store, manifest, artifact, now=now)
+        resolved_incident_ids = resolve_superseded_generation_incidents(
+            store, manifest, now=now
+        )
         partial = _is_partial_manifest(manifest, artifact)
         local_time = now.astimezone(JST).time().replace(tzinfo=None)
         if local_time >= AUDIT_TIME:
@@ -785,6 +857,7 @@ def run(
                 "status": "partial" if partial else "no_eligible_slot",
                 "routine_date": day,
                 "incident_count": len(incident_ids),
+                "resolved_incident_count": len(resolved_incident_ids),
             })
         result = execute(
             manifest=manifest, slot=slot, active_slots=set(POST_SLOTS), now=now,
@@ -796,6 +869,7 @@ def run(
             "slot": slot,
             "slot_result": result["status"] if apply else "dry_run",
             "incident_count": len(incident_ids),
+            "resolved_incident_count": len(resolved_incident_ids),
         })
     except Exception as exc:
         sanitized_heartbeat(

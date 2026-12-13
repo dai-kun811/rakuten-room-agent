@@ -22,6 +22,7 @@ from room_phase8_runner import (
     generation_fence,
     next_eligible_slot,
     record_generation_incidents,
+    resolve_superseded_generation_incidents,
     run as run_phase8,
 )
 from room_state_store import RoomStateStore
@@ -440,6 +441,41 @@ class RoomPhase8RunnerTests(unittest.TestCase):
                 snapshot["incidents"][0]["reason_code"],
                 ReasonCode.QUALITY_POOL_EXHAUSTED.value,
             )
+
+    def test_newer_ready_manifest_resolves_superseded_quality_incident(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            store = RoomStateStore(Path(temp) / "operations.db")
+            store.initialize()
+            blocked = phase8_manifest()
+            blocked["slots"]["evening"] = {
+                "status": "blocked",
+                "reason": "missing_quality_safe_candidate",
+                "candidate": None,
+            }
+            store.accept_manifest(blocked, now=NOW)
+            artifact = FencedArtifact(
+                Path(temp) / "manifest.json", "123", "completed", "failure"
+            )
+            incident_id = record_generation_incidents(
+                store, blocked, artifact, now=NOW
+            )[0]
+
+            recovered = phase8_manifest()
+            recovered["revision"] = int(blocked["revision"]) + 1
+            recovered["actions_run_id"] = "124"
+            store.accept_manifest(recovered, now=NOW + timedelta(minutes=5))
+            resolved = resolve_superseded_generation_incidents(
+                store, recovered, now=NOW + timedelta(minutes=5)
+            )
+
+            self.assertEqual(resolved, [incident_id])
+            incident = next(
+                item
+                for item in store.export_snapshot("2026-10-09")["incidents"]
+                if item["incident_id"] == incident_id
+            )
+            self.assertEqual(incident["status"], IncidentStatus.RESOLVED.value)
+            self.assertIn("quality-passed manifest revision", incident["next_action"])
 
     def test_run_terminalizes_heartbeat_on_pending_and_exception(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
