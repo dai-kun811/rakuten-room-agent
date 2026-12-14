@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "routine_date": "2026-12-14",
+  "routine_date": "2026-12-15",
   "followed": 15,
   "liked": 15,
   "goal": 15,
-  "attempted": 28,
+  "attempted": 26,
   "failures": 0,
   "completed": true,
-  "updated_at": "2026-12-14T06:14:12.071788+09:00"
+  "updated_at": "2026-12-15T06:10:43.279192+09:00"
 }
