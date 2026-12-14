@@ -2350,7 +2350,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
                 "Mサイズ50枚 Lサイズ42枚 XLサイズ36枚 "
                 "3個 6個 12個セット"
             ),
-            catchcopy="パンツタイプの紙おむつ サイズとセット数を選択",
+            catchcopy="通気性と足回りギャザー サイズとセット数を選択",
             url="https://item.rakuten.co.jp/example/diaper-variants",
         )
         attributes = extract_attributes(product)

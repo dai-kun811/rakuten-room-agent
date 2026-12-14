@@ -292,7 +292,7 @@ SCENE_DETAILS = {
 FEATURE_MARKERS = {
     "thick": ["厚手"],
     "water_rich": ["水分量"],
-    "pants": ["パンツタイプ"],
+    "pants": ["パンツタイプ", "パンツ"],
     "tape": ["テープタイプ"],
     "diaper_sheet": ["おむつ替えシート"],
     "diaper_pouch": ["おむつポーチ"],
