@@ -979,16 +979,24 @@ def extract_attributes(product: Product) -> ProductAttributes:
         errors.append("source_fact_conflict: ガーゼ層数の記載が商品名と説明で一致しない")
     target_age_match = re.search(r"(\d+)\s*(?:歳|才)(?:\s*(?:から|以上|頃))?", text)
     target_age = f"{target_age_match.group(1)}歳" if target_age_match else ""
-    quantities = list(
-        dict.fromkeys(
-            re.sub(r"\s*pcs$", "ピース", match.group(0), flags=re.IGNORECASE)
-            for match in re.finditer(
-                r"\d+(?:\.\d+)?\s*(?:枚|個|本|缶|袋|箱|パック|ピース|パーツ|ポケット|pcs|ml|mL|L|g|kg)",
-                product.identity_text,
-                flags=re.IGNORECASE,
-            )
-        )
-    )
+    quantities = []
+    for match in re.finditer(
+        r"\d+(?:\.\d+)?\s*(?:枚|個|本|缶|袋|箱|パック|ピース|パーツ|ポケット|pcs|ml|mL|L|g|kg)",
+        product.identity_text,
+        flags=re.IGNORECASE,
+    ):
+        quantity = re.sub(r"\s*pcs$", "ピース", match.group(0), flags=re.IGNORECASE)
+        following = product.identity_text[match.end() : match.end() + 24]
+        # Rakuten titles often lead with a per-sheet price such as
+        # ``1枚19.37円``.  That ``1枚`` is a price denominator, not the sold
+        # pack quantity, and must never become copy such as ``1枚入り``.
+        if quantity.endswith("枚") and (
+            following.startswith(("あたり", "当たり"))
+            or re.match(r"\d+(?:\.\d+)?\s*円", following)
+        ):
+            continue
+        if quantity not in quantities:
+            quantities.append(quantity)
     use_case_markers = {
         "wipes": [("おむつ替え", ["おむつ替え", "おしりふき", "お尻拭き", "おしり拭き"]), ("食後", ["食後", "手口"]), ("外出", ["外出"])],
         "swaddle": [("夜の準備", ["夜", "夜間"]), ("着せ方", ["着る", "手が出せる", "足が出せる"]), ("洗い替え", ["洗える", "洗濯"])],
@@ -1235,8 +1243,18 @@ def confirmed_feature_phrase(attributes: ProductAttributes) -> str:
             prefix = "・".join(details)
             return f"{prefix}のおむつストッカー" if prefix else "おむつ替え用品をまとめるおむつストッカー"
         style = "パンツタイプ" if "pants" in features else "テープタイプ" if "tape" in features else ""
-        quantity_text = f"{quantity}入りの" if quantity else ""
-        return f"{style}で{quantity_text}紙おむつ" if style else f"{quantity_text}紙おむつ"
+        sheet_counts = list(
+            dict.fromkeys(
+                value
+                for value in attributes.confirmed_quantity_features
+                if value.endswith("枚")
+            )
+        )
+        # A variant listing can contain different counts for M/L/XL.  State a
+        # sheet count only when the sold listing has one unambiguous value.
+        sheet_count = sheet_counts[0] if len(sheet_counts) == 1 else ""
+        details = [value for value in [style, f"{sheet_count}入り" if sheet_count else ""] if value]
+        return f"{'・'.join(details)}の紙おむつ" if details else "紙おむつ"
     if attributes.product_type == "formula":
         kind = (
             "粉ミルク"

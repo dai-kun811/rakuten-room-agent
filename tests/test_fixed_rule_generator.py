@@ -2339,6 +2339,31 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertIn("収納", body)
         self.assertNotIn("外出前", body)
 
+    def test_diaper_unit_price_is_not_treated_as_pack_quantity(self) -> None:
+        product = replace(
+            product_for("diaper"),
+            name=(
+                "[1枚19.37円〜] 紙おむつ パンツ M L XLサイズ "
+                "3個 6個 12個セット"
+            ),
+            caption=(
+                "Mサイズ50枚 Lサイズ42枚 XLサイズ36枚 "
+                "3個 6個 12個セット"
+            ),
+            catchcopy="パンツタイプの紙おむつ サイズとセット数を選択",
+            url="https://item.rakuten.co.jp/example/diaper-variants",
+        )
+        attributes = extract_attributes(product)
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 15)),
+            context=GenerationContext(),
+        )
+
+        self.assertNotIn("1枚", attributes.confirmed_quantity_features)
+        self.assertEqual(confirmed_feature_phrase(attributes), "パンツタイプの紙おむつ")
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertNotIn("1枚入り", generated.body)
+
     def test_stroller_storage_required_term_uses_natural_title(self) -> None:
         product = replace(
             product_for("stroller_storage"),
