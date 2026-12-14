@@ -30,6 +30,14 @@ from room_x_governance import (
 class PublisherClient(Protocol):
     def upload_image(self, access_token: str, path: Path) -> str: ...
 
+    def create_media_metadata(
+        self,
+        access_token: str,
+        *,
+        media_id: str,
+        alt_text: str,
+    ) -> None: ...
+
     def create_post(
         self,
         access_token: str,
@@ -76,6 +84,15 @@ def _verified_existing_publication(
         and claim.get("state") == "posted"
         and str(claim.get("post_id", "")).strip() == post_id
         and receipt.get("content_kind") == content_kind
+        and (
+            content_kind != "helpful"
+            or (
+                claim.get("media_metadata_status") == "attached"
+                and receipt.get("media_metadata_status") == "attached"
+                and bool(str(receipt.get("alt_text_sha256", "")).strip())
+                and receipt.get("alt_text_sha256") == claim.get("alt_text_sha256")
+            )
+        )
     ):
         raise XPublishError("existing X claim and receipt do not prove one posted result")
     if content_kind == "promotion" and receipt.get("paid_partnership") is not True:
@@ -251,6 +268,7 @@ def publish_document(
         handle.write("\n")
 
     media_ids: tuple[str, ...] = ()
+    alt_text_sha256 = ""
     try:
         if media_path is not None:
             media_id = client.upload_image(access_token, Path(media_path))
@@ -258,6 +276,23 @@ def publish_document(
             claim["state"] = "media_uploaded"
             claim["media_id"] = media_id
             _write_json(claim_path, claim)
+            if kind == "helpful":
+                card = document.get("card")
+                if not isinstance(card, Mapping):
+                    raise XPublishError("helpful Post card metadata is missing")
+                alt_text = str(card.get("alt_text", "")).strip()
+                if not alt_text:
+                    raise XPublishError("helpful Post ALT text is missing")
+                client.create_media_metadata(
+                    access_token,
+                    media_id=media_id,
+                    alt_text=alt_text,
+                )
+                alt_text_sha256 = hashlib.sha256(alt_text.encode("utf-8")).hexdigest()
+                claim["state"] = "media_metadata_attached"
+                claim["media_metadata_status"] = "attached"
+                claim["alt_text_sha256"] = alt_text_sha256
+                _write_json(claim_path, claim)
         claim["state"] = "submitting"
         claim["submit_started_at"] = datetime.now(timezone.utc).isoformat()
         _write_json(claim_path, claim)
@@ -299,6 +334,9 @@ def publish_document(
         "posted_at": datetime.now(timezone.utc).isoformat(),
         "content_id": "x-" + hashlib.sha256(claim["document_id"].encode("utf-8")).hexdigest()[:20],
     }
+    if kind == "helpful":
+        receipt["media_metadata_status"] = "attached"
+        receipt["alt_text_sha256"] = alt_text_sha256
     if kind == "promotion":
         binding = document.get("binding")
         assert isinstance(binding, Mapping)

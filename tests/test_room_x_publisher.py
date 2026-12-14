@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from room_x_api import XPostResultUncertain
+from room_x_api import XApiError, XPostResultUncertain
 from room_x_content_planner import _plan_id, plan_x_content, release_promotion
 from room_x_publisher import XPublishError, publish_document
 from room_x_governance import load_publication_policy
@@ -31,17 +31,26 @@ class FakeClient:
     def __init__(self, *, uncertain: bool = False):
         self.uncertain = uncertain
         self.uploads: list[Path] = []
+        self.metadata: list[dict[str, str]] = []
         self.posts: list[dict[str, object]] = []
 
     def upload_image(self, access_token: str, path: Path) -> str:
         self.uploads.append(path)
         return "media-1"
 
+    def create_media_metadata(self, access_token: str, **payload) -> None:
+        self.metadata.append(payload)
+
     def create_post(self, access_token: str, **payload):
         self.posts.append(payload)
         if self.uncertain:
             raise XPostResultUncertain("uncertain")
         return {"id": "123456789"}
+
+
+class RejectingMetadataClient(FakeClient):
+    def create_media_metadata(self, access_token: str, **payload) -> None:
+        raise XApiError("ALT rejected")
 
 
 def promotion_document(day: date) -> dict[str, object]:
@@ -184,6 +193,40 @@ class RoomXPublisherTest(unittest.TestCase):
         self.assertEqual(result["status"], "posted")
         self.assertEqual(client.posts[0]["media_ids"], ("media-1",))
         self.assertFalse(client.posts[0]["paid_partnership"])
+        self.assertEqual(
+            client.metadata,
+            [
+                {
+                    "media_id": "media-1",
+                    "alt_text": "父親と子どもが朝の持ち物を一か所にまとめるイラスト。",
+                }
+            ],
+        )
+        self.assertEqual(result["media_metadata_status"], "attached")
+        self.assertEqual(
+            result["alt_text_sha256"],
+            hashlib.sha256(
+                "父親と子どもが朝の持ち物を一か所にまとめるイラスト。".encode("utf-8")
+            ).hexdigest(),
+        )
+
+    def test_helpful_alt_rejection_stops_before_post_creation(self) -> None:
+        day = date(2026, 11, 13)
+        with tempfile.TemporaryDirectory(dir=Path(".local/test-tmp")) as temporary:
+            visual = Path(temporary) / "card.png"
+            visual.write_bytes(HELPFUL_MEDIA_BYTES)
+            client = RejectingMetadataClient()
+            with self.assertRaisesRegex(XPublishError, "ALT rejected"):
+                publish_document(
+                    helpful_document(day),
+                    state_dir=Path(temporary) / "state",
+                    client=client,
+                    access_token="secret",
+                    media_path=visual,
+                    today=day,
+                    publication_policy=POLICY,
+                )
+        self.assertEqual(client.posts, [])
 
     def test_duplicate_returns_receipt_without_second_api_call(self) -> None:
         day = date(2026, 11, 14)

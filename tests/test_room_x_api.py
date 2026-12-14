@@ -13,7 +13,14 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from room_x_api import DpapiTokenStore, OAuthTokenBundle, XApiClient, XApiError, XPostResultUncertain
+from room_x_api import (
+    CREATE_MEDIA_METADATA_URL,
+    DpapiTokenStore,
+    OAuthTokenBundle,
+    XApiClient,
+    XApiError,
+    XPostResultUncertain,
+)
 from room_x_auth_setup import build_authorization_request, exchange_authorization_code
 
 
@@ -116,6 +123,32 @@ class RoomXApiTest(unittest.TestCase):
         payload = session.calls[0][1]["json"]
         self.assertNotIn("paid_partnership", payload)
         self.assertEqual(payload["media"], {"media_ids": ["media-1"]})
+
+    def test_create_media_metadata_registers_exact_alt_text(self) -> None:
+        session = FakeSession(FakeResponse(200, {"data": {"id": "media-1"}}))
+        XApiClient(session=session).create_media_metadata(
+            "token",
+            media_id="media-1",
+            alt_text="親子が補助便座を比べるイラスト。",
+        )
+        url, request = session.calls[0]
+        self.assertEqual(url, CREATE_MEDIA_METADATA_URL)
+        self.assertEqual(
+            request["json"],
+            {
+                "id": "media-1",
+                "metadata": {"alt_text": {"text": "親子が補助便座を比べるイラスト。"}},
+            },
+        )
+
+    def test_create_media_metadata_rejection_stops_before_post(self) -> None:
+        session = FakeSession(FakeResponse(403, {"title": "forbidden"}))
+        with self.assertRaisesRegex(XApiError, "ALT registration was rejected"):
+            XApiClient(session=session).create_media_metadata(
+                "token",
+                media_id="media-1",
+                alt_text="説明",
+            )
 
     def test_network_error_after_create_boundary_is_uncertain(self) -> None:
         session = FakeSession(error=requests.Timeout("timeout"))

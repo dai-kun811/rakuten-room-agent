@@ -22,6 +22,7 @@ import requests
 TOKEN_URL = "https://api.x.com/2/oauth2/token"
 CREATE_POST_URL = "https://api.x.com/2/tweets"
 UPLOAD_MEDIA_URL = "https://api.x.com/2/media/upload"
+CREATE_MEDIA_METADATA_URL = "https://api.x.com/2/media/metadata"
 REQUIRED_SCOPES = frozenset(
     {"tweet.read", "users.read", "tweet.write", "media.write", "offline.access"}
 )
@@ -234,6 +235,45 @@ class XApiClient:
         if not media_id:
             raise XApiError("X media upload response did not include an ID")
         return media_id
+
+    def create_media_metadata(
+        self,
+        access_token: str,
+        *,
+        media_id: str,
+        alt_text: str,
+    ) -> None:
+        clean_media_id = str(media_id).strip()
+        clean_alt_text = str(alt_text).strip()
+        if not clean_media_id:
+            raise XApiError("X media metadata requires a media ID")
+        if not clean_alt_text or len(clean_alt_text) > 1000:
+            raise XApiError("X media ALT text must be between 1 and 1000 characters")
+        try:
+            response = self.session.post(
+                CREATE_MEDIA_METADATA_URL,
+                json={
+                    "id": clean_media_id,
+                    "metadata": {"alt_text": {"text": clean_alt_text}},
+                },
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/json",
+                },
+                timeout=self.timeout_seconds,
+            )
+        except requests.RequestException as exc:
+            raise XApiError("X media ALT registration failed before Post creation") from exc
+        if response.status_code != 200:
+            raise XApiError(
+                f"X media ALT registration was rejected (HTTP {response.status_code})"
+            )
+        try:
+            response_media_id = str(response.json()["data"]["id"]).strip()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise XApiError("X media ALT registration response was invalid") from exc
+        if response_media_id != clean_media_id:
+            raise XApiError("X media ALT registration returned a different media ID")
 
     def create_post(
         self,
