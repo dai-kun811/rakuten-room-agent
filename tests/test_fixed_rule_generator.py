@@ -1432,6 +1432,61 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             generated.quality_errors,
         )
 
+    def test_named_c_curve_nursing_cushion_wins_over_sleeper_seo_terms(self) -> None:
+        product = replace(
+            product_for("nursing_support"),
+            name=(
+                "おやすみたまごプラス 多機能Cカーブ ベッド 新生児 "
+                "クッション 授乳クッション ベビーベッド スリーパー"
+            ),
+            catchcopy="Cカーブで支える多機能授乳クッション",
+            caption=(
+                "対象年齢は新生児から12ヶ月くらい。カバーは取り外して洗濯でき、"
+                "授乳時は必ず大人の目が届く範囲で使用してください。"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 16)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.attributes.product_type, "nursing_support")
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertFalse(
+            any("product_type_keyword_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+        self.assertNotIn("multi_function", generated.attributes.confirmed_features)
+        self.assertNotIn(
+            "多機能",
+            f"{generated.title}{generated.body}{generated.recommendation_reason}{' '.join(generated.hashtags)}",
+        )
+
+    def test_named_tamago_mat_hug_futon_wins_over_swaddle_seo_terms(self) -> None:
+        product = replace(
+            product_for("baby_bedding"),
+            name=(
+                "たまごマットおくるみCLOUD 抱っこ布団 日本製 おくるみ "
+                "スワドル 新生児 背中スイッチ対策 ベビー"
+            ),
+            catchcopy="たまごマット付き抱っこ布団",
+            caption=(
+                "カバーはコットン100%。中芯はポリエステル100%。"
+                "カバーは洗濯機で洗え、中芯は手洗いできます。"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 16)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.attributes.product_type, "baby_bedding")
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertFalse(
+            any("product_type_keyword_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
     def test_nursing_support_with_actual_sleeper_identity_still_requires_review(self) -> None:
         generated = generate("nursing_support")
         conflicted_attributes = replace(

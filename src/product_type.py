@@ -475,6 +475,22 @@ def classify_room_product_type(product: Product) -> str:
         and not contains_any(name_text, STRONG_SWADDLE_IDENTITY_TERMS)
     ):
         return "unknown"
+    # Branded C-curve nursing cushions can list secondary uses such as a
+    # baby bed or sleeper in their SEO-heavy title.  When the sold item is
+    # explicitly the Oyasumi Tamago nursing cushion, keep that precise
+    # identity ahead of the broader sleepwear bucket.
+    if (
+        "おやすみたまご" in name_text
+        and "授乳クッション" in name_text
+        and contains_any(name_text, ["cカーブ", "c字"])
+    ):
+        return "nursing_support"
+    # The named Tamago Mat is a padded hug-futon body even when the listing
+    # also describes its outer cloth as an okurumi/swaddle. Prefer the sold
+    # bedding body over those secondary wrap terms. Other mixed
+    # swaddle/hug-futon listings remain review-only.
+    if "たまごマット" in name_text and "抱っこ布団" in name_text:
+        return "baby_bedding"
     # Keep a genuinely explicit swaddle first when the title includes its
     # swaddle-specific identity, then handle ordinary sleeper sleepwear.
     if contains_any(name_text, ["スワドル", "モロー反射", "ねくるみ"]):

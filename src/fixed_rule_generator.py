@@ -351,7 +351,8 @@ FEATURE_MARKERS = {
     "nursing_support": ["授乳サポートクッション", "授乳用品"],
     "washable_cover": ["洗えるカバー", "カバー洗濯", "カバー 洗濯"],
     "portable": ["持ち運び", "携帯"],
-    "multi_function": ["多機能"],
+    # 「多機能」は具体仕様ではないため、確認済みfeatureへ昇格させない。
+    # 授乳クッションはCカーブ、洗えるカバー等の個別根拠だけで本文を作る。
     "incline": ["傾斜"],
     "cushion": ["クッション"],
     "hug_futon": ["抱っこ布団"],
@@ -1466,6 +1467,7 @@ def hashtags_for(
         add("#抱っこ布団", "hug_futon" in features)
         add("#ねんねクッション", "sleep_cushion" in features)
         add("#ベビー布団", "baby_futon" in features)
+        add("#新生児準備", "新生児" in attributes.source_product_text)
         add("#寝かしつけ準備", "寝かしつけ" in combined)
         add("#洗い替え準備", "洗い替え" in attributes.source_product_text)
         add("#ダブルガーゼ", "double_gauze" in features)
@@ -3745,6 +3747,12 @@ def classification_consistency_errors(
         # supervised baby bed. Keep the precise nursing-cushion identity when
         # that is the only baby-sleep keyword; actual sleepwear remains mixed.
         if attributes.product_type == "nursing_support" and expected_type == "baby_sleep":
+            if (
+                "おやすみたまご" in source_text
+                and "授乳クッション" in source_text
+                and any(term in source_text for term in ["cカーブ", "c字"])
+            ):
+                continue
             matched_sleep_terms = {
                 keyword.lower()
                 for keyword in keywords
@@ -3755,6 +3763,16 @@ def classification_consistency_errors(
                 for term in ["授乳クッション", "授乳用品", "おやすみたまご", "cカーブ"]
             ) and "クッション" in source_text:
                 continue
+        # A Tamago Mat listing names the actual padded hug-futon body and may
+        # also call its cover an okurumi/swaddle. Keep that exact sold-item
+        # identity as baby bedding; unrelated mixed listings still fail.
+        if (
+            attributes.product_type == "baby_bedding"
+            and expected_type == "swaddle"
+            and "たまごマット" in source_text
+            and "抱っこ布団" in source_text
+        ):
+            continue
         # White-noise/nursing-light products legitimately include generic
         # night-light or bedtime words. The dedicated light identity is more
         # specific than the broad baby-sleep bucket.
