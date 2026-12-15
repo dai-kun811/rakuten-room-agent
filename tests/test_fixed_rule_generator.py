@@ -1487,6 +1487,31 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             generated.quality_errors,
         )
 
+    def test_wearable_swaddle_ignores_hug_futon_seo_term(self) -> None:
+        product = replace(
+            product_for("swaddle"),
+            name=(
+                "寝かしつけおくるみ スワドル ベビー寝袋 新生児 "
+                "お昼寝用抱っこ布団 クッション"
+            ),
+            catchcopy="足が出ないスリーパー 寝袋 綿100",
+            caption=(
+                "ジッパーを上げ下げするだけで着替えられます。"
+                "素材は綿100％で、家庭で洗濯できます。"
+            ),
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 16)), context=GenerationContext()
+        )
+
+        self.assertEqual(generated.attributes.product_type, "swaddle")
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertFalse(
+            any("product_type_keyword_conflict" in error for error in generated.quality_errors),
+            generated.quality_errors,
+        )
+
     def test_nursing_support_with_actual_sleeper_identity_still_requires_review(self) -> None:
         generated = generate("nursing_support")
         conflicted_attributes = replace(

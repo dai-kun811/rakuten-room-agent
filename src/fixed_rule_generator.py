@@ -3733,6 +3733,17 @@ def classification_consistency_errors(
             and any(term in source_text for term in ["スワドル", "モロー反射", "ねくるみ"])
         ):
             continue
+        # Some wearable swaddles append the broad SEO phrase 「抱っこ布団」
+        # even though the product-owned title/catchcopy consistently names a
+        # swaddle, sleeper, and sleep bag. Require all three wearable signals
+        # before ignoring that bedding keyword; generic mixed listings still
+        # fail closed.
+        if (
+            attributes.product_type == "swaddle"
+            and expected_type == "baby_bedding"
+            and all(term in source_text for term in ["スワドル", "スリーパー", "寝袋"])
+        ):
+            continue
         # A named sleeper sometimes also uses the generic word "okurumi" in
         # its listing. Without explicit swaddle evidence, the more precise
         # sleeper identity should win.
