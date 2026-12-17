@@ -169,6 +169,8 @@ def execute(
     store: RoomStateStore,
     gateway: Any | None = None,
     legacy_ledger_path: Path = LEDGER_PATH,
+    candidate_override: Mapping[str, Any] | None = None,
+    candidate_source_slot: str | None = None,
 ) -> dict[str, Any]:
     validate_manifest_v2(manifest)
     if slot not in active_slots:
@@ -176,8 +178,26 @@ def execute(
     if not slot_is_due(slot, now):
         raise RuntimeError(f"slot is not due yet: {slot}")
     value = manifest["slots"][slot]
-    if value["status"] != "ready":
-        raise RuntimeError(f"manifest slot is blocked: {slot}")
+    if candidate_override is None:
+        if value["status"] != "ready":
+            raise RuntimeError(f"manifest slot is blocked: {slot}")
+        candidate = value["candidate"]
+    else:
+        source_slot = candidate_source_slot or ""
+        if source_slot not in POST_SLOTS:
+            raise RuntimeError("candidate override requires a valid artifact source slot")
+        source_value = manifest["slots"][source_slot]
+        if source_value["status"] != "ready":
+            raise RuntimeError("candidate override source is not ready")
+        source_candidate = source_value.get("candidate") or {}
+        if (
+            str(candidate_override.get("normalized_url", ""))
+            != str(source_candidate.get("normalized_url", ""))
+            or str(candidate_override.get("content_hash", ""))
+            != str(source_candidate.get("content_hash", ""))
+        ):
+            raise RuntimeError("candidate override is not artifact-identical")
+        candidate = candidate_override
     if not apply:
         return {"mode": "dry-run", "slot": slot, "would_execute": True}
 
@@ -185,7 +205,6 @@ def execute(
     store.import_legacy_ledger(legacy_ledger_path, now=now)
     store.expire_previous_days(str(manifest["routine_date_jst"]), now=now)
     store.accept_manifest(manifest, now=now)
-    candidate = value["candidate"]
     orchestrator = RoomOrchestrator(
         store,
         gateway

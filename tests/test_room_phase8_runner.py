@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import tempfile
@@ -694,6 +695,78 @@ class RoomPhase8RunnerTests(unittest.TestCase):
             self.assertEqual(next_eligible_slot(value, store, NOW), "noon")
             self.assertEqual(
                 store.get_post_attempt(attempt.attempt_id)["status"],
+                "failed_pre_submit_reclaimed",
+            )
+
+    def test_partial_replacement_carries_exact_candidates_after_posted_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            store = RoomStateStore(root / "operations.db")
+            original = phase8_manifest()
+            store.initialize()
+            store.accept_manifest(original, now=NOW)
+            morning = store.get_slot("2026-10-09", "morning")
+            for source, target, offset in (
+                (SlotStatus.READY, SlotStatus.CLAIMED, 0),
+                (SlotStatus.CLAIMED, SlotStatus.SUBMITTING, 1),
+                (SlotStatus.SUBMITTING, SlotStatus.SUBMITTED_UNCONFIRMED, 2),
+                (SlotStatus.SUBMITTED_UNCONFIRMED, SlotStatus.POSTED, 3),
+            ):
+                store.transition_slot(
+                    "2026-10-09", "morning", expected_status=source,
+                    expected_version=morning.version + offset,
+                    target_status=target, now=NOW,
+                )
+            noon = store.get_slot("2026-10-09", "noon")
+            claim = store.claim_post_attempt(
+                "2026-10-09", "noon", expected_version=noon.version, now=NOW
+            )
+
+            replacement = copy.deepcopy(original)
+            replacement["revision"] = original["revision"] + 1
+            replacement["actions_run_id"] = "replacement-run"
+            replacement["head_sha"] = "b" * 40
+            replacement["slots"]["morning"] = copy.deepcopy(
+                original["slots"]["noon"]
+            )
+            replacement["slots"]["noon"] = copy.deepcopy(
+                original["slots"]["evening"]
+            )
+            replacement["slots"]["evening"] = {
+                "status": "blocked",
+                "reason": "missing_quality_safe_candidate",
+                "candidate": None,
+            }
+            store.accept_manifest(replacement, now=NOW)
+            store.recover_interrupted_pre_submit_claim(
+                "2026-10-09", "noon",
+                expected_version=store.get_slot("2026-10-09", "noon").version,
+                now=NOW,
+            )
+            mapping = store.reconcile_partial_manifest_after_posted_prefix(
+                replacement, now=NOW
+            )
+
+            self.assertEqual(mapping, {"noon": "morning", "evening": "noon"})
+            self.assertEqual(
+                next_eligible_slot(
+                    replacement, store, NOW,
+                    operational_ready_slots=set(mapping),
+                ),
+                "noon",
+            )
+            gateway = Gateway()
+            result = execute(
+                manifest=replacement, slot="noon", active_slots=set(POST_SLOTS),
+                now=NOW, apply=True, store=store, gateway=gateway,
+                legacy_ledger_path=root / "ledger.jsonl",
+                candidate_override=replacement["slots"]["morning"]["candidate"],
+                candidate_source_slot="morning",
+            )
+            self.assertEqual(result["status"], SlotStatus.POSTED.value)
+            self.assertEqual(gateway.calls, 1)
+            self.assertEqual(
+                store.get_post_attempt(claim.attempt_id)["status"],
                 "failed_pre_submit_reclaimed",
             )
 

@@ -1728,6 +1728,183 @@ class RoomStateStore:
                 self._append_event(connection, routine_date=day, aggregate_type="slot", aggregate_key=f"{day}:{slot}", from_status=old, to_status=target.value, payload={"manifest_revision": revision}, timestamp=timestamp)
             return revision
 
+    def reconcile_partial_manifest_after_posted_prefix(
+        self,
+        payload: Mapping[str, Any],
+        *,
+        now: datetime | None = None,
+    ) -> dict[str, str]:
+        """Carry exact verified candidates forward after posted slots compact.
+
+        Replacement generation excludes already-posted URLs. Its remaining
+        exact candidates can shift to earlier artifact slots and leave a
+        trailing slot blocked. Rebind only when posted slots form a prefix and
+        every unposted slot has a one-to-one URL/hash artifact match.
+        """
+        validate_manifest_v2(payload)
+        day = str(payload["routine_date_jst"])
+        revision = int(payload["revision"])
+        timestamp = _timestamp(now)
+        ready_candidates: dict[tuple[str, str], tuple[str, Mapping[str, Any]]] = {}
+        blocked_count = 0
+        for artifact_slot in POST_SLOTS:
+            value = payload["slots"][artifact_slot]
+            if value["status"] != "ready":
+                blocked_count += 1
+                continue
+            candidate = value.get("candidate") or {}
+            identity = (
+                normalize_product_url(str(candidate.get("normalized_url", ""))),
+                str(candidate.get("content_hash", "")),
+            )
+            if not all(identity) or identity in ready_candidates:
+                raise StateIntegrityError(
+                    "replacement manifest ready candidates are not uniquely identified"
+                )
+            ready_candidates[identity] = (artifact_slot, candidate)
+        if blocked_count == 0:
+            return {}
+
+        manifest_hash = hashlib.sha256(
+            json.dumps(
+                dict(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        with self.transaction() as connection:
+            accepted = connection.execute(
+                """SELECT 1 FROM manifests
+                   WHERE routine_date = ? AND revision = ? AND manifest_hash = ?""",
+                (day, revision, manifest_hash),
+            ).fetchone()
+            if accepted is None:
+                raise StateConflictError(
+                    "replacement manifest must be accepted before reconciliation"
+                )
+            rows = {
+                str(row["slot"]): row
+                for row in connection.execute(
+                    "SELECT * FROM slots WHERE routine_date = ? ORDER BY rowid",
+                    (day,),
+                ).fetchall()
+            }
+            posted_prefix: list[str] = []
+            unposted_slots: list[str] = []
+            saw_unposted = False
+            for slot in POST_SLOTS:
+                row = rows.get(slot)
+                if row is None:
+                    raise StateIntegrityError(
+                        f"operational slot is missing during reconciliation: {day}:{slot}"
+                    )
+                if str(row["status"]) == SlotStatus.POSTED.value:
+                    if saw_unposted:
+                        raise StateConflictError("posted slots are not a contiguous prefix")
+                    posted_prefix.append(slot)
+                    continue
+                saw_unposted = True
+                if str(row["status"]) not in {
+                    SlotStatus.READY.value,
+                    SlotStatus.FAILED_PRE_SUBMIT.value,
+                    SlotStatus.BLOCKED.value,
+                }:
+                    raise StateConflictError(
+                        f"unsafe slot state during reconciliation: {day}:{slot}={row['status']}"
+                    )
+                unposted_slots.append(slot)
+            if not posted_prefix or len(ready_candidates) != len(unposted_slots):
+                return {}
+
+            prior_payloads = [
+                json.loads(str(row["payload_json"]))
+                for row in connection.execute(
+                    """SELECT payload_json FROM manifests
+                       WHERE routine_date = ? AND revision < ?
+                       ORDER BY revision DESC""",
+                    (day, revision),
+                ).fetchall()
+            ]
+            used: set[tuple[str, str]] = set()
+            mapping: dict[str, str] = {}
+            chosen: dict[str, Mapping[str, Any]] = {}
+            for slot in unposted_slots:
+                row = rows[slot]
+                identities: list[tuple[str, str]] = []
+                current_url = str(row["normalized_url"] or "").strip()
+                current_identity = (
+                    normalize_product_url(current_url) if current_url else "",
+                    str(row["content_hash"] or ""),
+                )
+                if all(current_identity):
+                    identities.append(current_identity)
+                for prior in prior_payloads:
+                    value = prior.get("slots", {}).get(slot, {})
+                    if value.get("status") != "ready":
+                        continue
+                    candidate = value.get("candidate") or {}
+                    identity = (
+                        normalize_product_url(str(candidate.get("normalized_url", ""))),
+                        str(candidate.get("content_hash", "")),
+                    )
+                    if all(identity) and identity not in identities:
+                        identities.append(identity)
+                match = next(
+                    (
+                        identity
+                        for identity in identities
+                        if identity in ready_candidates and identity not in used
+                    ),
+                    None,
+                )
+                if match is None:
+                    return {}
+                artifact_slot, candidate = ready_candidates[match]
+                used.add(match)
+                mapping[slot] = artifact_slot
+                chosen[slot] = candidate
+            if used != set(ready_candidates):
+                return {}
+
+            for slot in unposted_slots:
+                row = rows[slot]
+                candidate = chosen[slot]
+                updated = connection.execute(
+                    """UPDATE slots SET status = ?, manifest_revision = ?,
+                           normalized_url = ?, content_hash = ?, product_type = ?,
+                           version = version + 1, updated_at = ?
+                       WHERE routine_date = ? AND slot = ? AND version = ?""",
+                    (
+                        SlotStatus.READY.value,
+                        revision,
+                        normalize_product_url(str(candidate["normalized_url"])),
+                        str(candidate["content_hash"]),
+                        str(candidate.get("product_type", "")),
+                        timestamp,
+                        day,
+                        slot,
+                        int(row["version"]),
+                    ),
+                )
+                if updated.rowcount != 1:
+                    raise StateConflictError(
+                        "replacement candidate reconciliation compare-and-swap failed"
+                    )
+                self._append_event(
+                    connection,
+                    routine_date=day,
+                    aggregate_type="slot",
+                    aggregate_key=f"{day}:{slot}",
+                    from_status=str(row["status"]),
+                    to_status=SlotStatus.READY.value,
+                    payload={
+                        "event": "verified_candidate_carryforward",
+                        "manifest_revision": revision,
+                        "artifact_slot": mapping[slot],
+                        "posted_prefix": posted_prefix,
+                    },
+                    timestamp=timestamp,
+                )
+            return mapping
+
     def expire_previous_days(self, before: date | str, *, now: datetime | None = None) -> dict[str, int]:
         cutoff = _date_text(before)
         timestamp = _timestamp(now)

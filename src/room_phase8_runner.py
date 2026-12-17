@@ -671,6 +671,61 @@ def resolve_superseded_generation_incidents(
     return resolved
 
 
+def resolve_carryforward_generation_incidents(
+    store: RoomStateStore,
+    artifact: FencedArtifact,
+    covered_slots: set[str],
+    *,
+    now: datetime,
+) -> list[str]:
+    """Resolve same-artifact incidents covered by exact candidate carryforward."""
+    resolved: list[str] = []
+    component = f"generation_run:{artifact.actions_run_id}"
+    day = routine_date_jst(now).isoformat()
+    for incident in store.export_snapshot(day)["incidents"]:
+        if str(incident.get("component", "")) != component:
+            continue
+        if str(incident.get("slot", "")) not in covered_slots:
+            continue
+        if str(incident.get("reason_code", "")) not in {
+            ReasonCode.QUALITY_POOL_EXHAUSTED.value,
+            ReasonCode.COPY_VALIDATION_REGRESSION.value,
+        }:
+            continue
+        incident_id = str(incident["incident_id"])
+        status = IncidentStatus(str(incident["status"]))
+        note = "resolved by exact URL/content-hash carryforward after posted prefix"
+        if status is IncidentStatus.OPEN:
+            store.transition_incident(
+                incident_id, expected_status=status,
+                target_status=IncidentStatus.CODEX_QUEUED,
+                next_action=note, now=now,
+            )
+            status = IncidentStatus.CODEX_QUEUED
+        if status is IncidentStatus.CODEX_QUEUED:
+            store.transition_incident(
+                incident_id, expected_status=status,
+                target_status=IncidentStatus.CODEX_WORKING,
+                next_action=note, now=now,
+            )
+            status = IncidentStatus.CODEX_WORKING
+        if status is IncidentStatus.CODEX_WORKING:
+            store.transition_incident(
+                incident_id, expected_status=status,
+                target_status=IncidentStatus.VALIDATING,
+                next_action=note, now=now,
+            )
+            status = IncidentStatus.VALIDATING
+        if status in {IncidentStatus.AUTO_RECOVERING, IncidentStatus.VALIDATING}:
+            store.transition_incident(
+                incident_id, expected_status=status,
+                target_status=IncidentStatus.RESOLVED,
+                next_action=note, now=now,
+            )
+            resolved.append(incident_id)
+    return resolved
+
+
 def record_generation_unavailable(
     store: RoomStateStore,
     fence: GenerationFence,
@@ -699,7 +754,11 @@ def record_generation_unavailable(
 
 
 def next_eligible_slot(
-    manifest: Mapping[str, Any], store: RoomStateStore, now: datetime
+    manifest: Mapping[str, Any],
+    store: RoomStateStore,
+    now: datetime,
+    *,
+    operational_ready_slots: set[str] | None = None,
 ) -> str | None:
     day = str(manifest["routine_date_jst"])
     if not posting_window_open(day, now):
@@ -725,7 +784,12 @@ def next_eligible_slot(
         # It is safe to continue with a different slot because this runner
         # never retries an UNCERTAIN slot automatically.  A later authenticated
         # reconciliation still decides POSTED vs confirmed_not_posted.
-        if manifest["slots"][slot]["status"] == "ready" and state is not None and state.status in {
+        slot_ready = (
+            slot in operational_ready_slots
+            if operational_ready_slots is not None
+            else manifest["slots"][slot]["status"] == "ready"
+        )
+        if slot_ready and state is not None and state.status in {
             SlotStatus.READY, SlotStatus.FAILED_PRE_SUBMIT,
         }:
             return slot
@@ -872,10 +936,6 @@ def run(
             state_store=store,
         )
         store.accept_manifest(manifest, now=now)
-        incident_ids = record_generation_incidents(store, manifest, artifact, now=now)
-        resolved_incident_ids = resolve_superseded_generation_incidents(
-            store, manifest, now=now
-        )
         partial = _is_partial_manifest(manifest, artifact)
         local_time = now.astimezone(JST).time().replace(tzinfo=None)
         if local_time >= AUDIT_TIME:
@@ -885,28 +945,73 @@ def run(
             recovered_claim = recover_interrupted_pre_submit_claim(
                 manifest, store, now
             )
-            slot = next_eligible_slot(manifest, store, now)
+            carryforward = (
+                store.reconcile_partial_manifest_after_posted_prefix(
+                    manifest, now=now
+                )
+                if partial
+                else {}
+            )
+            operational_partial = partial and not carryforward
+            incident_ids = (
+                record_generation_incidents(store, manifest, artifact, now=now)
+                if operational_partial
+                else []
+            )
+            resolved_incident_ids = resolve_superseded_generation_incidents(
+                store, manifest, now=now
+            )
+            resolved_incident_ids.extend(
+                resolve_carryforward_generation_incidents(
+                    store, artifact, set(carryforward), now=now
+                )
+            )
+            operational_ready_slots = (
+                set(carryforward)
+                if carryforward
+                else {
+                    slot_name
+                    for slot_name in POST_SLOTS
+                    if manifest["slots"][slot_name]["status"] == "ready"
+                }
+            )
+            slot = next_eligible_slot(
+                manifest,
+                store,
+                now,
+                operational_ready_slots=operational_ready_slots,
+            )
             if slot is None:
                 return finish({
-                    "status": "partial" if partial else "no_eligible_slot",
+                    "status": "partial" if operational_partial else "no_eligible_slot",
                     "routine_date": day,
                     "incident_count": len(incident_ids),
                     "resolved_incident_count": len(resolved_incident_ids),
                     "recovered_pre_submit_claim": recovered_claim,
+                    "candidate_carryforward": carryforward,
                 })
+            source_slot = carryforward.get(slot, slot)
+            candidate_override = (
+                manifest["slots"][source_slot]["candidate"]
+                if source_slot != slot
+                else None
+            )
             with room_profile_lock(PROFILE_LOCK_PATH, timeout_seconds=0):
                 result = execute(
                     manifest=manifest, slot=slot, active_slots=set(POST_SLOTS), now=now,
                     apply=apply, store=store, legacy_ledger_path=LEDGER_PATH,
+                    candidate_override=candidate_override,
+                    candidate_source_slot=source_slot if candidate_override else None,
                 )
         return finish({
-            "status": "partial" if partial else (result["status"] if apply else "dry_run"),
+            "status": "partial" if operational_partial else (result["status"] if apply else "dry_run"),
             "routine_date": day,
             "slot": slot,
             "slot_result": result["status"] if apply else "dry_run",
             "incident_count": len(incident_ids),
             "resolved_incident_count": len(resolved_incident_ids),
             "recovered_pre_submit_claim": recovered_claim,
+            "candidate_carryforward": carryforward,
         })
     except Exception as exc:
         sanitized_heartbeat(
