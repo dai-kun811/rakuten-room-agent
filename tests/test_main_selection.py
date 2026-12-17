@@ -71,7 +71,7 @@ class MainSelectionTest(unittest.TestCase):
 
     def test_daily_search_uses_additional_keywords_and_pages(self) -> None:
         self.assertEqual(SEARCH_KEYWORDS_PER_CATEGORY, 6)
-        self.assertEqual(SEARCH_PAGES_PER_KEYWORD, 3)
+        self.assertEqual(SEARCH_PAGES_PER_KEYWORD, 5)
 
     def test_excludes_non_room_candidates_before_selection(self) -> None:
         candidates = [

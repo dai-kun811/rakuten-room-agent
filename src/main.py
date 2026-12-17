@@ -47,7 +47,11 @@ WEEKLY_PRODUCT_TYPE_SOFT_CAP = 4
 # quality gates, or the one-ready-item-per-product-type rule.
 REVENUE_SOFT_PREFERRED_TYPES = {"stroller_storage"}
 SEARCH_KEYWORDS_PER_CATEGORY = 6
-SEARCH_PAGES_PER_KEYWORD = 3
+# The confirmed-post history now excludes hundreds of URLs before scoring.
+# Three result pages can leave fewer than three distinct, quality-safe product
+# types even though later result pages remain available.  Search two more
+# pages instead of weakening review, score, identity, or copy-quality gates.
+SEARCH_PAGES_PER_KEYWORD = 5
 # Most normal runs stop after the first three ready items.  When quality
 # filtering rejects a broad first pass, keep searching without weakening any
 # content rule.  The larger window lets the ready set retain distinct product
