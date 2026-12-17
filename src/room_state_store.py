@@ -1811,8 +1811,17 @@ class RoomStateStore:
                         f"unsafe slot state during reconciliation: {day}:{slot}={row['status']}"
                     )
                 unposted_slots.append(slot)
-            if not posted_prefix or len(ready_candidates) != len(unposted_slots):
+            if not posted_prefix or len(ready_candidates) < len(unposted_slots):
                 return {}
+
+            posted_identities = {
+                (
+                    normalize_product_url(str(rows[slot]["normalized_url"])),
+                    str(rows[slot]["content_hash"]),
+                )
+                for slot in posted_prefix
+                if rows[slot]["normalized_url"] and rows[slot]["content_hash"]
+            }
 
             prior_payloads = [
                 json.loads(str(row["payload_json"]))
@@ -1851,7 +1860,9 @@ class RoomStateStore:
                     (
                         identity
                         for identity in identities
-                        if identity in ready_candidates and identity not in used
+                        if identity in ready_candidates
+                        and identity not in posted_identities
+                        and identity not in used
                     ),
                     None,
                 )
@@ -1861,7 +1872,8 @@ class RoomStateStore:
                 used.add(match)
                 mapping[slot] = artifact_slot
                 chosen[slot] = candidate
-            if used != set(ready_candidates):
+            unused = set(ready_candidates) - used
+            if not unused.issubset(posted_identities):
                 return {}
 
             for slot in unposted_slots:

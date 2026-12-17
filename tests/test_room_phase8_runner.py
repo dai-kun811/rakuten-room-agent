@@ -770,6 +770,35 @@ class RoomPhase8RunnerTests(unittest.TestCase):
                 "failed_pre_submit_reclaimed",
             )
 
+            evening_now = datetime(2026, 10, 9, 10, 5, tzinfo=timezone.utc)
+            resumed_mapping = store.reconcile_partial_manifest_after_posted_prefix(
+                replacement, now=evening_now
+            )
+            self.assertEqual(resumed_mapping, {"evening": "noon"})
+            self.assertEqual(
+                next_eligible_slot(
+                    replacement,
+                    store,
+                    evening_now,
+                    operational_ready_slots=set(resumed_mapping),
+                ),
+                "evening",
+            )
+            resumed = execute(
+                manifest=replacement,
+                slot="evening",
+                active_slots=set(POST_SLOTS),
+                now=evening_now,
+                apply=True,
+                store=store,
+                gateway=gateway,
+                legacy_ledger_path=root / "ledger.jsonl",
+                candidate_override=replacement["slots"]["noon"]["candidate"],
+                candidate_source_slot="noon",
+            )
+            self.assertEqual(resumed["status"], SlotStatus.POSTED.value)
+            self.assertEqual(gateway.calls, 2)
+
     def test_uncertain_morning_allows_ordered_noon_then_evening(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             store = RoomStateStore(Path(temp) / "operations.db")
