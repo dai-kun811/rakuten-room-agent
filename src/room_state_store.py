@@ -750,6 +750,148 @@ class RoomStateStore:
         assert updated is not None
         return _slot_record(updated)
 
+    def recover_interrupted_pre_submit_claim(
+        self,
+        routine_date: date | str,
+        slot: str,
+        *,
+        expected_version: int,
+        now: datetime | None = None,
+    ) -> SlotRecord:
+        """Release one orphaned CLAIMED attempt that never crossed submit.
+
+        The caller must already hold the cross-process orchestrator lock.  A
+        durable ``submit_started=0`` proves that ``before_submit`` did not run,
+        so the ROOM submit click could not have happened.  Preserve the old
+        attempt and allow only one bounded retry for this slot.
+        """
+        day = _date_text(routine_date)
+        _validate_slot(slot)
+        timestamp = _timestamp(now)
+        with self.transaction() as connection:
+            row = connection.execute(
+                "SELECT * FROM slots WHERE routine_date = ? AND slot = ?",
+                (day, slot),
+            ).fetchone()
+            if (
+                row is None
+                or row["status"] != SlotStatus.CLAIMED.value
+                or int(row["version"]) != expected_version
+            ):
+                actual = "missing" if row is None else f"{row['status']}@{row['version']}"
+                raise StateConflictError(
+                    f"slot is not an interrupted claim: {day}:{slot} actual={actual}"
+                )
+            attempt = connection.execute(
+                """SELECT * FROM post_attempts
+                   WHERE routine_date = ? AND slot = ?
+                   ORDER BY created_at DESC, rowid DESC LIMIT 1""",
+                (day, slot),
+            ).fetchone()
+            if (
+                attempt is None
+                or attempt["status"] != SlotStatus.CLAIMED.value
+                or int(attempt["submit_started"])
+            ):
+                raise StateConflictError(
+                    "interrupted claim is not proven pre-submit"
+                )
+            prior_recoveries = int(
+                connection.execute(
+                    """SELECT COUNT(*) AS count FROM post_attempts
+                       WHERE routine_date = ? AND slot = ?
+                         AND status = 'failed_pre_submit_reclaimed'
+                         AND submit_started = 0""",
+                    (day, slot),
+                ).fetchone()["count"]
+            )
+            if prior_recoveries >= DEFAULT_RETRY_BUDGET.pre_submit_retries:
+                raise RetryBudgetExhausted(
+                    f"interrupted pre-submit retry budget exhausted: {day}:{slot}"
+                )
+            reclaimed_key = (
+                f"{attempt['idempotency_key']}:reclaimed:{attempt['attempt_id']}"
+            )
+            attempt_updated = connection.execute(
+                """UPDATE post_attempts
+                   SET idempotency_key = ?, status = 'failed_pre_submit_reclaimed',
+                       updated_at = ?
+                   WHERE attempt_id = ? AND status = ? AND submit_started = 0""",
+                (
+                    reclaimed_key,
+                    timestamp,
+                    attempt["attempt_id"],
+                    SlotStatus.CLAIMED.value,
+                ),
+            )
+            failed = connection.execute(
+                """UPDATE slots SET status = ?, version = version + 1, updated_at = ?
+                   WHERE routine_date = ? AND slot = ? AND status = ? AND version = ?""",
+                (
+                    SlotStatus.FAILED_PRE_SUBMIT.value,
+                    timestamp,
+                    day,
+                    slot,
+                    SlotStatus.CLAIMED.value,
+                    expected_version,
+                ),
+            )
+            ready = connection.execute(
+                """UPDATE slots SET status = ?, version = version + 1, updated_at = ?
+                   WHERE routine_date = ? AND slot = ? AND status = ? AND version = ?""",
+                (
+                    SlotStatus.READY.value,
+                    timestamp,
+                    day,
+                    slot,
+                    SlotStatus.FAILED_PRE_SUBMIT.value,
+                    expected_version + 1,
+                ),
+            )
+            if (
+                attempt_updated.rowcount != 1
+                or failed.rowcount != 1
+                or ready.rowcount != 1
+            ):
+                raise StateConflictError(
+                    "interrupted pre-submit recovery compare-and-swap failed"
+                )
+            self._append_event(
+                connection,
+                routine_date=day,
+                aggregate_type="slot",
+                aggregate_key=f"{day}:{slot}",
+                from_status=SlotStatus.CLAIMED.value,
+                to_status=SlotStatus.FAILED_PRE_SUBMIT.value,
+                payload={
+                    "event": "interrupted_before_submit",
+                    "preserved_attempt_id": str(attempt["attempt_id"]),
+                    "submit_started": False,
+                },
+                timestamp=timestamp,
+            )
+            self._append_event(
+                connection,
+                routine_date=day,
+                aggregate_type="slot",
+                aggregate_key=f"{day}:{slot}",
+                from_status=SlotStatus.FAILED_PRE_SUBMIT.value,
+                to_status=SlotStatus.READY.value,
+                payload={
+                    "event": "bounded_interrupted_claim_retry",
+                    "preserved_attempt_id": str(attempt["attempt_id"]),
+                    "retry": prior_recoveries + 1,
+                    "limit": DEFAULT_RETRY_BUDGET.pre_submit_retries,
+                },
+                timestamp=timestamp,
+            )
+            updated = connection.execute(
+                "SELECT * FROM slots WHERE routine_date = ? AND slot = ?",
+                (day, slot),
+            ).fetchone()
+        assert updated is not None
+        return _slot_record(updated)
+
     def advance_post_attempt(
         self,
         attempt_id: str,

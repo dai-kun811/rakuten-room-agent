@@ -26,8 +26,16 @@ from room_operation_contract import (
     posting_window_open,
     routine_date_jst,
 )
-from room_orchestrator_worker import DATABASE_PATH, LEDGER_PATH, execute, load_fenced_manifest
+from room_orchestrator_worker import (
+    DATABASE_PATH,
+    LEDGER_PATH,
+    ORCHESTRATOR_LOCK_PATH,
+    PROFILE_LOCK_PATH,
+    execute,
+    load_fenced_manifest,
+)
 from room_manifest_v2 import candidate_content_hash
+from room_profile_lock import room_profile_lock
 from room_state_store import RoomStateStore
 from room_engagement_state import sanitized_heartbeat
 
@@ -724,6 +732,28 @@ def next_eligible_slot(
     return None
 
 
+def recover_interrupted_pre_submit_claim(
+    manifest: Mapping[str, Any], store: RoomStateStore, now: datetime
+) -> str | None:
+    """Release one due orphaned claim while the cross-process lock is held."""
+    day = str(manifest["routine_date_jst"])
+    if not posting_window_open(day, now):
+        return None
+    local_time = now.astimezone(JST).time().replace(tzinfo=None)
+    for slot in POST_SLOTS:
+        due = {"morning": time(8), "noon": time(12), "evening": time(19)}[slot]
+        if local_time < due:
+            continue
+        state = store.get_slot(day, slot)
+        if state is None or state.status is not SlotStatus.CLAIMED:
+            continue
+        store.recover_interrupted_pre_submit_claim(
+            day, slot, expected_version=state.version, now=now
+        )
+        return slot
+    return None
+
+
 def audit_day(store: RoomStateStore, ledger_path: Path, routine_date: str, *, sync_ledger: bool = True) -> dict[str, Any]:
     store.quick_check()
     if sync_ledger:
@@ -851,18 +881,24 @@ def run(
         if local_time >= AUDIT_TIME:
             audit = audit_day(store, LEDGER_PATH, day)
             return finish({"status": "audit_ok" if audit["ok"] else "audit_failed", **audit})
-        slot = next_eligible_slot(manifest, store, now)
-        if slot is None:
-            return finish({
-                "status": "partial" if partial else "no_eligible_slot",
-                "routine_date": day,
-                "incident_count": len(incident_ids),
-                "resolved_incident_count": len(resolved_incident_ids),
-            })
-        result = execute(
-            manifest=manifest, slot=slot, active_slots=set(POST_SLOTS), now=now,
-            apply=apply, store=store, legacy_ledger_path=LEDGER_PATH,
-        )
+        with room_profile_lock(ORCHESTRATOR_LOCK_PATH, timeout_seconds=0):
+            recovered_claim = recover_interrupted_pre_submit_claim(
+                manifest, store, now
+            )
+            slot = next_eligible_slot(manifest, store, now)
+            if slot is None:
+                return finish({
+                    "status": "partial" if partial else "no_eligible_slot",
+                    "routine_date": day,
+                    "incident_count": len(incident_ids),
+                    "resolved_incident_count": len(resolved_incident_ids),
+                    "recovered_pre_submit_claim": recovered_claim,
+                })
+            with room_profile_lock(PROFILE_LOCK_PATH, timeout_seconds=0):
+                result = execute(
+                    manifest=manifest, slot=slot, active_slots=set(POST_SLOTS), now=now,
+                    apply=apply, store=store, legacy_ledger_path=LEDGER_PATH,
+                )
         return finish({
             "status": "partial" if partial else (result["status"] if apply else "dry_run"),
             "routine_date": day,
@@ -870,6 +906,7 @@ def run(
             "slot_result": result["status"] if apply else "dry_run",
             "incident_count": len(incident_ids),
             "resolved_incident_count": len(resolved_incident_ids),
+            "recovered_pre_submit_claim": recovered_claim,
         })
     except Exception as exc:
         sanitized_heartbeat(

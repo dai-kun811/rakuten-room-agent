@@ -381,6 +381,35 @@ class RoomStateStoreTests(unittest.TestCase):
         )
         self.assertNotEqual(retry.attempt_id, attempt.attempt_id)
 
+    def test_interrupted_pre_submit_claim_recovery_is_bounded(self) -> None:
+        self.store.create_slot(
+            "2026-10-08", "noon", status=SlotStatus.READY,
+            normalized_url="https://item.rakuten.co.jp/shop/noon",
+            content_hash="e" * 64, now=NOW,
+        )
+        first = self.store.claim_post_attempt(
+            "2026-10-08", "noon", expected_version=0, now=NOW
+        )
+        ready = self.store.recover_interrupted_pre_submit_claim(
+            "2026-10-08", "noon", expected_version=1, now=NOW
+        )
+        preserved = self.store.get_post_attempt(first.attempt_id)
+        self.assertEqual(ready.status, SlotStatus.READY)
+        self.assertEqual(ready.version, 3)
+        self.assertEqual(preserved["status"], "failed_pre_submit_reclaimed")
+        self.assertEqual(preserved["submit_started"], 0)
+
+        retry = self.store.claim_post_attempt(
+            "2026-10-08", "noon", expected_version=ready.version, now=NOW
+        )
+        with self.assertRaisesRegex(RetryBudgetExhausted, "budget exhausted"):
+            self.store.recover_interrupted_pre_submit_claim(
+                "2026-10-08", "noon", expected_version=4, now=NOW
+            )
+        current = self.store.get_slot("2026-10-08", "noon")
+        self.assertEqual(current.status, SlotStatus.CLAIMED)
+        self.assertEqual(self.store.get_post_attempt(retry.attempt_id)["status"], "claimed")
+
     def test_slot_state_and_event_are_committed_together(self) -> None:
         self.store.create_slot("2026-10-06", "morning", now=NOW)
         with closing(self.store.connect()) as connection:

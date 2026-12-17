@@ -21,6 +21,7 @@ from room_phase8_runner import (
     fetch_fenced_artifact,
     generation_fence,
     next_eligible_slot,
+    recover_interrupted_pre_submit_claim,
     record_generation_incidents,
     resolve_superseded_generation_incidents,
     run as run_phase8,
@@ -663,6 +664,38 @@ class RoomPhase8RunnerTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(RuntimeError, "CLAIMED"):
                 next_eligible_slot(value, store, NOW)
+
+    def test_due_interrupted_pre_submit_claim_is_recovered_once(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            store = RoomStateStore(Path(temp) / "operations.db")
+            value = phase8_manifest()
+            store.initialize()
+            store.accept_manifest(value, now=NOW)
+            morning = store.get_slot("2026-10-09", "morning")
+            for source, target, offset in (
+                (SlotStatus.READY, SlotStatus.CLAIMED, 0),
+                (SlotStatus.CLAIMED, SlotStatus.SUBMITTING, 1),
+                (SlotStatus.SUBMITTING, SlotStatus.SUBMITTED_UNCONFIRMED, 2),
+                (SlotStatus.SUBMITTED_UNCONFIRMED, SlotStatus.POSTED, 3),
+            ):
+                store.transition_slot(
+                    "2026-10-09", "morning", expected_status=source,
+                    expected_version=morning.version + offset,
+                    target_status=target, now=NOW,
+                )
+            noon = store.get_slot("2026-10-09", "noon")
+            attempt = store.claim_post_attempt(
+                "2026-10-09", "noon", expected_version=noon.version, now=NOW
+            )
+
+            self.assertEqual(
+                recover_interrupted_pre_submit_claim(value, store, NOW), "noon"
+            )
+            self.assertEqual(next_eligible_slot(value, store, NOW), "noon")
+            self.assertEqual(
+                store.get_post_attempt(attempt.attempt_id)["status"],
+                "failed_pre_submit_reclaimed",
+            )
 
     def test_uncertain_morning_allows_ordered_noon_then_evening(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
