@@ -165,6 +165,19 @@ class RoomOperationContractTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             validate_manifest_v2(payload)
 
+    def test_manifest_rejects_magnetic_absorption_count_as_block_quantity(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value["product_name"] = "磁石ブロック マグネットキューブ 子供用"
+        value["product_type"] = "magnetic_blocks"
+        value["body"] = "4個のマグネットブロックなら形を作れます。"
+        value["source_evidence"] = {
+            "caption": "通常版 4個 吸着 強力版 6個 吸着",
+            "catchcopy": "4個6個7個 吸着",
+        }
+        with self.assertRaisesRegex(ContractError, "magnetic absorption count"):
+            validate_manifest_v2(payload)
+
     def test_manifest_rejects_normalized_url_mismatch(self) -> None:
         payload = manifest()
         payload["slots"]["morning"]["candidate"]["normalized_url"] = (

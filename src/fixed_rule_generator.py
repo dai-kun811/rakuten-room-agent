@@ -988,6 +988,16 @@ def extract_attributes(product: Product) -> ProductAttributes:
     ):
         quantity = re.sub(r"\s*pcs$", "ピース", match.group(0), flags=re.IGNORECASE)
         following = product.identity_text[match.end() : match.end() + 24]
+        # Magnetic-block listings can describe magnet strength as
+        # ``4個6個7個 吸着``.  Those numbers are not the number of blocks in
+        # the selected set and must not become copy such as ``4個の
+        # マグネットブロック``.
+        if (
+            product_type == "magnetic_blocks"
+            and quantity.endswith("個")
+            and re.match(r"^(?:\s*\d+\s*個)*\s*吸着", following)
+        ):
+            continue
         # Rakuten titles often lead with a per-sheet price such as
         # ``1枚19.37円``.  That ``1枚`` is a price denominator, not the sold
         # pack quantity, and must never become copy such as ``1枚入り``.
@@ -3901,6 +3911,24 @@ def quantity_consistency_errors(post: GeneratedPost, attributes: ProductAttribut
             re.sub(r"\s+", "", quantity) for quantity in package_facts
         )
     errors: list[str] = []
+    if attributes.product_type == "magnetic_blocks":
+        absorption_counts = {
+            re.sub(r"\s+", "", match.group(1))
+            for match in re.finditer(
+                r"(\d+(?:\.\d+)?\s*個)(?=(?:\s*\d+\s*個)*\s*吸着)",
+                attributes.source_product_text,
+            )
+        }
+        misused = [
+            quantity
+            for quantity in body_quantities
+            if quantity in absorption_counts
+        ]
+        if misused:
+            errors.append(
+                "magnetic_absorption_count_misused: 吸着数をブロック個数として使用: "
+                + ",".join(misused)
+            )
     unsupported = [quantity for quantity in body_quantities if quantity not in source_quantities]
     if unsupported:
         errors.append(

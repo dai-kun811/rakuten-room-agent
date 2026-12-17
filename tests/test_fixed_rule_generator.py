@@ -1042,6 +1042,30 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             "マグネットブロック｜マグネットブロック",
         )
 
+    def test_magnetic_blocks_do_not_treat_absorption_counts_as_piece_counts(self) -> None:
+        product = replace(
+            product_for("magnetic_blocks"),
+            name=(
+                "磁石ブロック 強力 マグネットキューブ ブロック おもちゃ "
+                "ランダム 知育玩具"
+            ),
+            caption=(
+                "通常版 4個 吸着 強力版 6個 吸着 超強力版 7個 吸着 "
+                "50pcs 100pcs 150pcs 200pcs"
+            ),
+            catchcopy="子供用 4個6個7個 吸着",
+            url="https://example.com/blocks/absorption-counts",
+        )
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 18)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertNotIn("4個のマグネットブロック", generated.body)
+        self.assertNotIn("6個のマグネットブロック", generated.body)
+        self.assertNotIn("7個のマグネットブロック", generated.body)
+
     def test_magnetic_blocks_avoid_unverified_example_copy_and_add_purchase_checks(self) -> None:
         product = replace(
             product_for("magnetic_blocks"),

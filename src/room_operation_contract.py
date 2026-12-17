@@ -408,6 +408,36 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
             f"manifest slot {slot} candidate product identity mismatch: {identity_error}"
         )
     _required_text(candidate, "body")
+    if product_type == "magnetic_blocks":
+        body = str(candidate["body"])
+        source_evidence = candidate.get("source_evidence")
+        evidence_text = " ".join(
+            [
+                product_name,
+                *(
+                    str(source_evidence.get(key, ""))
+                    for key in ("caption", "catchcopy")
+                ),
+            ]
+        ) if isinstance(source_evidence, Mapping) else product_name
+        absorption_counts = {
+            re.sub(r"\s+", "", match.group(1))
+            for match in re.finditer(
+                r"(\d+(?:\.\d+)?\s*個)(?=(?:\s*\d+\s*個)*\s*吸着)",
+                evidence_text,
+            )
+        }
+        claimed_counts = {
+            re.sub(r"\s+", "", match.group(1))
+            for match in re.finditer(
+                r"(\d+(?:\.\d+)?\s*個)のマグネットブロック",
+                body,
+            )
+        }
+        if absorption_counts & claimed_counts:
+            raise ContractError(
+                f"manifest slot {slot} candidate misuses magnetic absorption count"
+            )
     content_hash = _required_text(candidate, "content_hash")
     _validate_sha256(content_hash, f"manifest slot {slot} content_hash")
     quality = candidate.get("quality")
