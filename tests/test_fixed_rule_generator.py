@@ -2582,7 +2582,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertEqual(generated.status, "ready", generated.quality_errors)
         self.assertIsNone(re.search(r"\d+品", f"{generated.title}{generated.body}"))
 
-    def test_baby_lotion_multipack_is_not_described_as_multi_step_care_set(self) -> None:
+    def test_baby_lotion_refill_is_not_posted_without_refill_specific_copy(self) -> None:
         product = replace(
             product_for("baby_care"),
             name=(
@@ -2599,13 +2599,8 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             context=GenerationContext(),
         )
 
-        self.assertEqual(generated.status, "ready", generated.quality_errors)
-        self.assertEqual(generated.attributes.short_product_label, "ベビー保湿剤")
-        combined = f"{generated.title}{generated.body}"
-        self.assertNotIn("髪・体・保湿", combined)
-        self.assertNotIn("洗う物", combined)
-        self.assertNotIn("セット内容の使う順番", combined)
-        self.assertTrue(any(term in combined for term in ["保湿", "ローション"]))
+        self.assertEqual(classify_product_type(product), "unknown")
+        self.assertEqual(generated.status, "needs_review")
 
     def test_baby_cream_pump_keeps_grounded_capacity_without_full_body_claim(self) -> None:
         product = replace(

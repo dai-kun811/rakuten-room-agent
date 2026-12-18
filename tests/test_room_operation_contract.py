@@ -178,6 +178,17 @@ class RoomOperationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "magnetic absorption count"):
             validate_manifest_v2(payload)
 
+    def test_manifest_rejects_baby_care_refill_without_refill_specific_copy(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value["product_name"] = (
+            "赤ちゃん 乳液 保湿 ママフィ 濃いリッチミルク "
+            "つめかえ用 310g ベビーローション"
+        )
+        value["product_type"] = "baby_care"
+        with self.assertRaisesRegex(ContractError, "baby_care_refill_only_identity"):
+            validate_manifest_v2(payload)
+
     def test_manifest_rejects_normalized_url_mismatch(self) -> None:
         payload = manifest()
         payload["slots"]["morning"]["candidate"]["normalized_url"] = (

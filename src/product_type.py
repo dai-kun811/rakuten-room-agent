@@ -91,6 +91,14 @@ MAGNETIC_BLOCK_ACCESSORY_TERMS = [
     "お試しパック",
 ]
 
+BABY_CARE_REFILL_ONLY_TERMS = [
+    "詰め替え用",
+    "詰めかえ用",
+    "詰替え用",
+    "詰替用",
+    "つめかえ用",
+]
+
 BATH_TOWEL_PRODUCT_TERMS = [
     "バスタオル",
     "バスローブ",
@@ -356,6 +364,8 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
     if normalized_type == "soothing_plush":
         return "" if is_supported_soothing_plush_identity(name_text) else "soothing_plush_identity_missing"
     if normalized_type == "baby_care":
+        if contains_any(name_text, BABY_CARE_REFILL_ONLY_TERMS):
+            return "baby_care_refill_only_identity"
         has_care_identity = contains_any(
             name_text,
             [
@@ -420,6 +430,11 @@ def classify_room_product_type(product: Product) -> str:
     if contains_any(text, BOOK_PRODUCT_TERMS):
         return "unknown"
     if contains_any(text, MAGNETIC_BLOCK_ACCESSORY_TERMS):
+        return "unknown"
+    if (
+        contains_any(name_text, BABY_CARE_REFILL_ONLY_TERMS)
+        and contains_any(name_text, ROOM_PRODUCT_TYPE_KEYWORDS["baby_care"])
+    ):
         return "unknown"
     if contains_any(text, BATH_TOWEL_PRODUCT_TERMS):
         return "unknown"
