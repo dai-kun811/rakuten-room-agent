@@ -3893,6 +3893,16 @@ def quantity_mentions(text: str) -> list[str]:
     return mentions
 
 
+def magnetic_absorption_counts(text: str) -> set[str]:
+    return {
+        re.sub(r"\s+", "", match.group(1))
+        for match in re.finditer(
+            r"(\d+(?:\.\d+)?\s*個)(?=(?:\s*\d+\s*個)*\s*吸着)",
+            text,
+        )
+    }
+
+
 def quantity_consistency_errors(post: GeneratedPost, attributes: ProductAttributes) -> list[str]:
     body_quantities = list(dict.fromkeys(quantity_mentions(post.body)))
     if not body_quantities:
@@ -3912,13 +3922,7 @@ def quantity_consistency_errors(post: GeneratedPost, attributes: ProductAttribut
         )
     errors: list[str] = []
     if attributes.product_type == "magnetic_blocks":
-        absorption_counts = {
-            re.sub(r"\s+", "", match.group(1))
-            for match in re.finditer(
-                r"(\d+(?:\.\d+)?\s*個)(?=(?:\s*\d+\s*個)*\s*吸着)",
-                attributes.source_product_text,
-            )
-        }
+        absorption_counts = magnetic_absorption_counts(attributes.source_product_text)
         misused = [
             quantity
             for quantity in body_quantities
@@ -4170,6 +4174,19 @@ def recommendation_reason_errors(
         errors.append("おすすめ理由の商品名が途中で切れている")
     if f"{attributes.short_product_label}の{attributes.short_product_label}" in reason:
         errors.append("duplicate_short_label: おすすめ理由で短縮商品名が重複")
+    if attributes.product_type == "magnetic_blocks":
+        absorption_counts = magnetic_absorption_counts(attributes.source_product_text)
+        claimed_counts = {
+            re.sub(r"\s+", "", match.group(1))
+            for match in re.finditer(
+                r"(\d+(?:\.\d+)?\s*個)のマグネットブロック",
+                reason,
+            )
+        }
+        if absorption_counts & claimed_counts:
+            errors.append(
+                "magnetic_absorption_count_misused: おすすめ理由で吸着数をブロック個数として使用"
+            )
     return errors
 
 

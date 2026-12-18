@@ -1065,6 +1065,24 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertNotIn("4個のマグネットブロック", generated.body)
         self.assertNotIn("6個のマグネットブロック", generated.body)
         self.assertNotIn("7個のマグネットブロック", generated.body)
+        self.assertNotIn("4個のマグネットブロック", generated.recommendation_reason)
+        self.assertNotIn("6個のマグネットブロック", generated.recommendation_reason)
+        self.assertNotIn("7個のマグネットブロック", generated.recommendation_reason)
+        self.assertNotIn("150個のマグネットブロック", generated.recommendation_reason)
+        invalid_reason = replace(
+            generated,
+            recommendation_reason=(
+                "平面から立体へ組み立てる遊びを楽しみたい家庭に合い、"
+                "4個のマグネットブロックで形を組み替えられる一方、"
+                "対象年齢は購入前に確認したい。"
+            ),
+        )
+        self.assertTrue(
+            any(
+                "magnetic_absorption_count_misused" in error
+                for error in validate_post(invalid_reason, invalid_reason.attributes)
+            )
+        )
 
     def test_magnetic_blocks_avoid_unverified_example_copy_and_add_purchase_checks(self) -> None:
         product = replace(

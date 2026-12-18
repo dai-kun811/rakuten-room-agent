@@ -359,7 +359,11 @@ def build_recommendation_reason(
     product_type = classify_room_product_type(product)
     text = product.identity_text
     label = room_product_label(product, product_type) or product_reason_anchor(product)
-    quantity = first_quantity(text)
+    quantity = (
+        magnetic_block_piece_quantity(text)
+        if product_type == "magnetic_blocks"
+        else first_quantity(text)
+    )
     feature = (
         recommendation_feature(product_type, text, quantity)
         if product_type != "unknown"
@@ -419,6 +423,20 @@ def first_quantity(text: str) -> str:
         flags=re.IGNORECASE,
     )
     return match.group(0) if match else ""
+
+
+def magnetic_block_piece_quantity(text: str) -> str:
+    """Return one unambiguous piece count, never a magnetic-strength count."""
+    quantities = []
+    for match in re.finditer(
+        r"(\d+(?:\.\d+)?)\s*(?:ピース|pcs?|pieces|パーツ)",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        normalized = f"{match.group(1)}ピース"
+        if normalized not in quantities:
+            quantities.append(normalized)
+    return quantities[0] if len(quantities) == 1 else ""
 
 
 def recommendation_feature(product_type: str, text: str, quantity: str) -> str:
