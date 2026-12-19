@@ -189,6 +189,29 @@ class RoomOperationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "baby_care_refill_only_identity"):
             validate_manifest_v2(payload)
 
+    def test_manifest_rejects_mixed_diaper_gift_bundle(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value["product_name"] = (
+            "出産祝い ベビー ギフトセット おむつポーチ ソックス 靴下"
+        )
+        value["product_type"] = "diaper"
+        with self.assertRaisesRegex(ContractError, "diaper_mixed_gift_bundle_identity"):
+            validate_manifest_v2(payload)
+
+    def test_manifest_rejects_ungrounded_nursing_hardness(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value["product_name"] = "授乳クッション Cカーブ 新生児"
+        value["product_type"] = "nursing_support"
+        value["body"] = "クッションの硬さと高さを確認できます。"
+        value["source_evidence"] = {
+            "caption": "Cカーブ 本体サイズ55cm×60cm",
+            "catchcopy": "授乳姿勢を支えるクッション",
+        }
+        with self.assertRaisesRegex(ContractError, "ungrounded nursing specification"):
+            validate_manifest_v2(payload)
+
     def test_manifest_rejects_normalized_url_mismatch(self) -> None:
         payload = manifest()
         payload["slots"]["morning"]["candidate"]["normalized_url"] = (

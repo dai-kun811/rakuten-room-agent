@@ -408,6 +408,31 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
             f"manifest slot {slot} candidate product identity mismatch: {identity_error}"
         )
     _required_text(candidate, "body")
+    if product_type == "nursing_support":
+        body = str(candidate["body"])
+        source_evidence = candidate.get("source_evidence")
+        evidence_text = " ".join(
+            [
+                product_name,
+                *(
+                    str(source_evidence.get(key, ""))
+                    for key in ("caption", "catchcopy")
+                ),
+            ]
+        ) if isinstance(source_evidence, Mapping) else product_name
+        unsupported_claims = [
+            claim
+            for claim, evidence_terms in (
+                ("硬さ", ("硬さ", "固さ", "硬め", "かため")),
+                ("高さ", ("高さ", "高め", "低め")),
+            )
+            if claim in body and not any(term in evidence_text for term in evidence_terms)
+        ]
+        if unsupported_claims:
+            raise ContractError(
+                f"manifest slot {slot} candidate has ungrounded nursing specification: "
+                + ",".join(unsupported_claims)
+            )
     if product_type == "magnetic_blocks":
         body = str(candidate["body"])
         source_evidence = candidate.get("source_evidence")

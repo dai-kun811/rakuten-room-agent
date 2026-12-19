@@ -47,6 +47,26 @@ DIAPER_RELATED_ACCESSORIES = [
     "オムツ替えシート",
 ]
 
+# Mixed gift sets that merely include a diaper pouch need bundle-specific
+# copy.  Treating one included component as the whole sold item misstates the
+# listing and can hide other size/brand constraints from the reader.
+DIAPER_GIFT_BUNDLE_COMPANION_TERMS = [
+    "ソックス",
+    "靴下",
+    "スタイ",
+    "ロンパース",
+    "タオル",
+]
+
+
+def is_mixed_diaper_gift_bundle(name_text: str) -> bool:
+    normalized = str(name_text).lower()
+    return (
+        contains_any(normalized, ["ギフトセット", "出産祝いセット"])
+        and contains_any(normalized, DIAPER_RELATED_ACCESSORIES)
+        and contains_any(normalized, DIAPER_GIFT_BUNDLE_COMPANION_TERMS)
+    )
+
 BOOK_PRODUCT_TERMS = [
     "布絵本",
     "ぬのえほん",
@@ -359,6 +379,8 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
         return "unsupported_nursing_device_identity"
     if contains_any(name_text, STROLLER_COVER_IDENTITY_TERMS):
         return "stroller_cover_identity"
+    if normalized_type == "diaper" and is_mixed_diaper_gift_bundle(name_text):
+        return "diaper_mixed_gift_bundle_identity"
     if BABY_BEDDING_COVER_ONLY_PATTERN.search(name_text) and "カバー付き" not in name_text:
         return "bedding_cover_only_identity"
     if normalized_type == "soothing_plush":
@@ -447,6 +469,8 @@ def classify_room_product_type(product: Product) -> str:
     if contains_any(name_text, UNSUPPORTED_BOARD_GAME_TERMS):
         return "unknown"
     if contains_any(name_text, UNSUPPORTED_BABY_CARRIER_TERMS):
+        return "unknown"
+    if is_mixed_diaper_gift_bundle(name_text):
         return "unknown"
     if contains_any(name_text, NON_WEARABLE_SWADDLE_TERMS) and not contains_any(
         name_text, WEARABLE_SWADDLE_TERMS

@@ -1647,6 +1647,44 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertNotIn("持ち運びやすい", generated.body)
         self.assertNotIn("#子連れ外出", generated.hashtags)
 
+    def test_mixed_gift_set_is_not_reduced_to_diaper_pouch(self) -> None:
+        name = (
+            "出産祝い 男の子 ベビー ギフトセット おむつポーチ "
+            "ソックス 靴下 赤ちゃん"
+        )
+        product = replace(
+            product_for("diaper"),
+            name=name,
+            caption="靴下1足とおむつポーチを含むギフトセット",
+            catchcopy="出産祝いギフト",
+            url="https://example.com/diaper/mixed-gift-set",
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 20)),
+            context=GenerationContext(),
+        )
+        self.assertEqual(generated.status, "needs_review")
+
+    def test_nursing_cushion_copy_does_not_invent_hardness_or_height(self) -> None:
+        product = replace(
+            product_for("nursing_support"),
+            name="授乳クッション Cカーブ 新生児 カバー付き",
+            caption="本体サイズ55cm×60cm カバーは洗濯可能",
+            catchcopy="授乳姿勢を支えるCカーブクッション",
+            url="https://example.com/nursing/no-hardness-evidence",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 20)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertNotIn("硬さ", generated.body)
+        self.assertNotIn("高さ", generated.body)
+
     def test_walker_without_standing_claim_uses_grounded_tags_and_teaser(self) -> None:
         name = "知育玩具 MODU 室内遊び 手押し車 乗り物 1歳 2歳"
         product = replace(
