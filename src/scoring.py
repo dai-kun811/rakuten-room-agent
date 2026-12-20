@@ -362,6 +362,8 @@ def build_recommendation_reason(
     quantity = (
         magnetic_block_piece_quantity(text)
         if product_type == "magnetic_blocks"
+        else diaper_pack_quantity(text)
+        if product_type == "diaper"
         else first_quantity(text)
     )
     feature = (
@@ -423,6 +425,26 @@ def first_quantity(text: str) -> str:
         flags=re.IGNORECASE,
     )
     return match.group(0) if match else ""
+
+
+def diaper_pack_quantity(text: str) -> str:
+    """Return one unambiguous diaper quantity, excluding unit-price denominators."""
+    quantities: list[str] = []
+    for match in re.finditer(
+        r"\d+(?:\.\d+)?\s*(?:枚|個|袋|箱|パック)",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        quantity = re.sub(r"\s+", "", match.group(0))
+        following = text[match.end() : match.end() + 24]
+        if quantity.endswith("枚") and (
+            following.startswith(("あたり", "当たり"))
+            or re.match(r"\d+(?:\.\d+)?\s*円", following)
+        ):
+            continue
+        if quantity not in quantities:
+            quantities.append(quantity)
+    return quantities[0] if len(quantities) == 1 else ""
 
 
 def magnetic_block_piece_quantity(text: str) -> str:

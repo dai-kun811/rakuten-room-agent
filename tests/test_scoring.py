@@ -191,6 +191,24 @@ class ScoringTest(unittest.TestCase):
         self.assertNotIn("レビュー", reason)
         self.assertNotIn("評価", reason)
 
+    def test_diaper_recommendation_ignores_unit_price_and_variant_quantities(self) -> None:
+        scored = score_product(
+            product(
+                category="ベビー用消耗品",
+                name=(
+                    "[1枚19.37円〜] 紙おむつ パンツ M L XLサイズ "
+                    "3個 6個 12個セット"
+                ),
+                url="https://example.com/diaper-variants",
+                caption="Mサイズ50枚 Lサイズ42枚 XLサイズ36枚",
+            ),
+            date(2026, 12, 21),
+        )
+
+        self.assertNotIn("1枚入り", scored.recommendation_reason)
+        self.assertNotIn("3個入り", scored.recommendation_reason)
+        self.assertIn("紙おむつ", scored.recommendation_reason)
+
     def test_recommendation_reason_is_one_sentence_and_keeps_toys_out_of_gift_logic(self) -> None:
         scored = score_product(
             product(

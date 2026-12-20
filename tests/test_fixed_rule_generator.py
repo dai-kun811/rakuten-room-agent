@@ -2523,6 +2523,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertEqual(confirmed_feature_phrase(attributes), "パンツタイプの紙おむつ")
         self.assertEqual(generated.status, "ready", generated.quality_errors)
         self.assertNotIn("1枚入り", generated.body)
+        self.assertNotIn("1枚入り", generated.recommendation_reason)
 
     def test_stroller_storage_required_term_uses_natural_title(self) -> None:
         product = replace(
