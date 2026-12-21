@@ -7,7 +7,11 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Iterable
 
-from product_type import classify_room_product_type, room_product_identity_error
+from product_type import (
+    classify_room_product_type,
+    diaper_product_label,
+    room_product_identity_error,
+)
 from rakuten_api import Product
 from scoring import ScoredProduct
 
@@ -864,15 +868,7 @@ def short_label_for(product_type: str, text: str) -> str:
             if "ナイトライト" in text
             else "ベビー寝具"
         ),
-        "diaper": (
-            "おむつ替えシート"
-            if "おむつ替えシート" in text
-            else "おむつポーチ"
-            if "おむつポーチ" in text
-            else "おむつストッカー"
-            if "おむつストッカー" in text
-            else "紙おむつ"
-        ),
+        "diaper": diaper_product_label(text),
         "formula": "ミルク",
         "sound_blocks": "音が鳴る積み木",
         "baby_walker_toy": (

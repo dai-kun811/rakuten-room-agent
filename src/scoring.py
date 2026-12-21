@@ -21,6 +21,7 @@ from product_type import (
     APPEAL_STORAGE,
     classify_product_type,
     classify_room_product_type,
+    diaper_product_label,
     product_display_name,
     purchase_checkpoints,
     room_product_label,
@@ -396,7 +397,13 @@ def build_recommendation_reason(
         "sleep_light": "夜の授乳やおむつ替えの環境を整えたい家庭",
         "stroller_storage": "ベビーカー周りの荷物を取り出しやすくしたい家庭",
     }.get(product_type, "使う場面が具体的な家庭")
-    checks = recommendation_checkpoints(product_type)
+    if product_type == "diaper":
+        scene = {
+            "おむつ替えシート": "外出先のおむつ替えに敷く物を準備したい家庭",
+            "おむつストッカー": "家のおむつ替え用品の定位置を作りたい家庭",
+            "おむつポーチ": "外出用のおむつ替え用品をまとめたい家庭",
+        }.get(diaper_product_label(text), scene)
+    checks = recommendation_checkpoints(product_type, text)
     if product_type == "nursing_support" and "多機能" in text and "授乳クッション" in text:
         return "授乳クッションとしての具体用途が不足しており、エージェント側で対象月齢・使える場面・手入れ方法の根拠確認が必要である。"
     if product_type == "nursing_support" and "ハンズフリー" in text:
@@ -506,12 +513,13 @@ def recommendation_feature(product_type: str, text: str, quantity: str) -> str:
             return "夜のお世話で使うナイトライトで手元の灯りを一つに決めやすい"
         return "ベビー寝具で夜に使う物を一つに決めやすい"
     if product_type == "diaper":
-        if "おむつ替えシート" in text:
+        label = diaper_product_label(text)
+        if label == "おむつ替えシート":
             return "外出先でも使うおむつ替えシートを準備しやすい"
-        if "おむつポーチ" in text:
-            return "おむつ替え用品をまとめるおむつポーチで外出時に探す手間を減らしやすい"
-        if "おむつストッカー" in text:
+        if label == "おむつストッカー":
             return "おむつ替え用品をまとめるおむつストッカーで家の交換場所を整えやすい"
+        if label == "おむつポーチ":
+            return "おむつ替え用品をまとめるおむつポーチで外出時に探す手間を減らしやすい"
         style = "パンツタイプ" if "パンツタイプ" in text else "テープタイプ" if "テープタイプ" in text else ""
         return f"{style}{quantity_text}紙おむつを使用量に合わせて管理しやすい"
     if product_type == "formula":
@@ -571,7 +579,7 @@ def room_product_label_from_text(product_type: str, text: str) -> str:
         "baby_care": "ベビー保湿剤" if "保湿" in text or "ローション" in text or "クリーム" in text else "ベビー爪切り" if "爪" in text else "鼻吸い器用ノズル" if "鼻" in text and "ノズル" in text else "鼻吸い器" if "鼻" in text else "ベビー体温計" if "体温計" in text else "ベビーケア用品",
         "baby_sleep": "スリーパー" if "スリーパー" in text else "ガーゼケット" if "ガーゼケット" in text else "ナイトライト" if "ナイトライト" in text else "ベビー寝具",
         "soothing_plush": "プラネタリウムぬいぐるみ" if "プラネタリウム" in text else "寝かしつけぬいぐるみ",
-        "diaper": "おむつ替えシート" if "おむつ替えシート" in text else "おむつポーチ" if "おむつポーチ" in text else "おむつストッカー" if "おむつストッカー" in text else "紙おむつ",
+        "diaper": diaper_product_label(text),
         "sound_blocks": "音が鳴る積み木",
         "wooden_blocks": "木製積み木",
         "magnetic_blocks": "マグネットブロック",
@@ -584,7 +592,13 @@ def room_product_label_from_text(product_type: str, text: str) -> str:
     }.get(product_type, "商品")
 
 
-def recommendation_checkpoints(product_type: str) -> str:
+def recommendation_checkpoints(product_type: str, text: str = "") -> str:
+    if product_type == "diaper":
+        return {
+            "おむつ替えシート": "本体サイズ・防水仕様・持ち運び方法",
+            "おむつストッカー": "本体サイズ・容量・設置場所",
+            "おむつポーチ": "本体サイズ・容量・お手入れ方法",
+        }.get(diaper_product_label(text), "サイズ・枚数・1枚あたり価格")
     return {
         "wipes": "個数・収納場所・1個あたり価格",
         "swaddle": "サイズ・素材",
@@ -593,7 +607,6 @@ def recommendation_checkpoints(product_type: str) -> str:
         "baby_care": "対象月齢・成分・使う部位",
         "baby_sleep": "サイズ・素材・洗濯方法",
         "soothing_plush": "対象年齢",
-        "diaper": "サイズ・枚数・1枚あたり価格",
         "formula": "容量・個数・賞味期限",
         "sound_blocks": "対象年齢・パーツサイズ・名入れ内容",
         "wooden_blocks": "対象年齢・パーツサイズ・収納方法",

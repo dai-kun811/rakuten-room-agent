@@ -47,6 +47,25 @@ DIAPER_RELATED_ACCESSORIES = [
     "オムツ替えシート",
 ]
 
+
+def diaper_product_label(text: str) -> str:
+    """Choose the sold diaper accessory identity without letting pouch SEO win.
+
+    Some home storage baskets include both ``おむつポーチ`` and
+    ``おむつストッカー`` in the listing title.  The storage identity is the
+    safer description in that ambiguous case because it does not imply a
+    portable pouch.
+    """
+
+    normalized = text.lower()
+    if any(term in normalized for term in ["おむつ替えシート", "オムツ替えシート"]):
+        return "おむつ替えシート"
+    if any(term in normalized for term in ["おむつストッカー", "オムツストッカー"]):
+        return "おむつストッカー"
+    if any(term in normalized for term in ["おむつポーチ", "オムツポーチ"]):
+        return "おむつポーチ"
+    return "紙おむつ"
+
 # Mixed gift sets that merely include a diaper pouch need bundle-specific
 # copy.  Treating one included component as the whole sold item misstates the
 # listing and can hide other size/brand constraints from the reader.
@@ -579,7 +598,7 @@ def room_product_label(product: Product, product_type: str | None = None) -> str
     if product_type == "wipes":
         return "手口ふき" if contains_any(text, ["手口ふき", "手口拭き"]) else "おしりふき"
     return {
-        "diaper": "おむつ替えシート" if "おむつ替えシート" in text else "おむつポーチ" if "おむつポーチ" in text else "おむつストッカー" if "おむつストッカー" in text else "紙おむつ",
+        "diaper": diaper_product_label(text),
         "formula": "粉ミルク" if "粉ミルク" in text else "液体ミルク" if "液体ミルク" in text else "ミルク",
         "swaddle": "スワドル" if "スワドル" in text else "おくるみ",
         "nursing_support": "ハンズフリー授乳サポート" if "ハンズフリー" in text else "授乳サポート",

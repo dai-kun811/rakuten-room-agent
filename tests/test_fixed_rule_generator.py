@@ -1647,6 +1647,33 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertNotIn("持ち運びやすい", generated.body)
         self.assertNotIn("#子連れ外出", generated.hashtags)
 
+    def test_diaper_storage_identity_wins_over_pouch_seo_term(self) -> None:
+        name = (
+            "収納ボックス 布 折りたたみ おむつポーチ "
+            "おむつストッカー ボックス かご Mサイズ"
+        )
+        product = replace(
+            product_for("diaper"),
+            name=name,
+            caption=(
+                "直径23cm 高さ23cmのコットン製収納バスケット。"
+                "おむつを入れてベッドサイドに置けます。"
+            ),
+            catchcopy="子供部屋や寝室に置く布製収納ボックス",
+            url="https://example.com/diaper/storage-with-pouch-seo",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 22)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertEqual(generated.attributes.short_product_label, "おむつストッカー")
+        self.assertTrue(generated.title.startswith("おむつストッカー｜"), generated.title)
+        self.assertTrue(generated.body.startswith("【おむつストッカー｜"), generated.body)
+        self.assertNotIn("おむつポーチ", generated.body)
+
     def test_mixed_gift_set_is_not_reduced_to_diaper_pouch(self) -> None:
         name = (
             "出産祝い 男の子 ベビー ギフトセット おむつポーチ "

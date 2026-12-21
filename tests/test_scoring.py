@@ -209,6 +209,28 @@ class ScoringTest(unittest.TestCase):
         self.assertNotIn("3個入り", scored.recommendation_reason)
         self.assertIn("紙おむつ", scored.recommendation_reason)
 
+    def test_diaper_storage_reason_wins_over_pouch_seo_term(self) -> None:
+        scored = score_product(
+            product(
+                category="収納用品",
+                name=(
+                    "収納ボックス 布 折りたたみ おむつポーチ "
+                    "おむつストッカー ボックス かご Mサイズ"
+                ),
+                url="https://example.com/diaper/storage-with-pouch-seo",
+                caption="直径23cm 高さ23cmの収納バスケット。おむつを入れて寝室に置けます。",
+            ),
+            date(2026, 12, 22),
+        )
+
+        self.assertIn("おむつストッカー", scored.recommendation_reason)
+        self.assertIn("家の交換場所", scored.recommendation_reason)
+        self.assertIn("家のおむつ替え用品の定位置", scored.recommendation_reason)
+        self.assertIn("本体サイズ・容量・設置場所", scored.recommendation_reason)
+        self.assertNotIn("おむつポーチ", scored.recommendation_reason)
+        self.assertNotIn("外出時", scored.recommendation_reason)
+        self.assertNotIn("1枚あたり価格", scored.recommendation_reason)
+
     def test_recommendation_reason_is_one_sentence_and_keeps_toys_out_of_gift_logic(self) -> None:
         scored = score_product(
             product(
