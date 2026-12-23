@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 from typing import Iterable
 
 from product_type import (
+    baby_care_product_label,
     classify_room_product_type,
     diaper_product_label,
     room_product_identity_error,
@@ -192,7 +193,7 @@ TYPE_KEYWORDS = {
     "swaddle": ["おくるみ", "スワドル", "モロー反射", "ねくるみ"],
     "nursing_support": ["授乳サポート", "ハンズフリー授乳", "授乳クッション", "ミルクサポート", "哺乳瓶ホルダー", "おやすみたまご", "Cカーブ", "C字", "授乳用品"],
     "baby_bedding": ["抱っこ布団", "ねんねクッション", "ベビー布団", "背中スイッチ対策", "寝かしつけクッション"],
-    "baby_care": ["保湿", "ベビーローション", "ベビークリーム", "ワセリン", "爪切り", "鼻吸い", "鼻水吸引", "体温計", "ケア用品"],
+    "baby_care": ["保湿", "ベビーローション", "ベビークリーム", "ベビーオイル", "ワセリン", "爪切り", "鼻吸い", "鼻水吸引", "体温計", "ケア用品"],
     "baby_sleep": ["スリーパー", "ガーゼケット", "ベビーケット", "ナイトライト", "ベビーベッド", "寝具", "寝冷え"],
     "soothing_plush": ["寝かしつけぬいぐるみ", "プラネタリウム付きぬいぐるみ", "ぬいぐるみ", "プラネタリウム", "オルゴール", "メロディー", "心音", "投影"],
     "diaper": ["紙おむつ", "紙オムツ", "おむつ", "オムツ", "パンツタイプ", "テープタイプ", "新生児用おむつ", "おむつ替え", "おむつポーチ", "おむつストッカー", "おむつ替えシート"],
@@ -341,6 +342,7 @@ FEATURE_MARKERS = {
     "gauze": ["ガーゼ", "ガーゼケット"],
     "baby_lotion": ["ベビーローション", "ローション"],
     "baby_cream": ["ベビークリーム", "クリーム"],
+    "baby_oil": ["ベビーオイル", "椿油", "つばき油", "ツバキ油", "椿オイル", "つばきオイル", "ツバキオイル"],
     "moisturizing": ["保湿"],
     "nail_care": ["爪切り", "爪やすり"],
     "nasal_aspirator": ["鼻吸い", "鼻水吸引"],
@@ -847,17 +849,7 @@ def short_label_for(product_type: str, text: str) -> str:
         "baby_care": (
             "ベビーケアセット"
             if is_baby_care_set(text)
-            else "ベビー保湿剤"
-            if any(keyword in text for keyword in ["保湿", "ローション", "クリーム"])
-            else "ベビー爪切り"
-            if "爪" in text
-            else "鼻吸い器用ノズル"
-            if "鼻" in text and "ノズル" in text
-            else "鼻吸い器"
-            if "鼻" in text
-            else "ベビー体温計"
-            if "体温計" in text
-            else "ベビーケア用品"
+            else baby_care_product_label(text)
         ),
         "baby_sleep": (
             "スリーパー"
@@ -960,10 +952,17 @@ def extract_attributes(product: Product) -> ProductAttributes:
     for feature, markers in FEATURE_MARKERS.items():
         if any(marker.lower() in text for marker in markers):
             confirmed.append(feature)
+    # Marketplace titles often append broad SEO terms such as ``ローション``
+    # to a sold oil item.  Keep the concrete oil identity and do not turn the
+    # same product into a lotion/cream unless the listing is an explicit set.
+    if product_type == "baby_care" and "baby_oil" in confirmed and not is_baby_care_set(text):
+        confirmed = [
+            feature for feature in confirmed if feature not in {"baby_lotion", "baby_cream"}
+        ]
     # A named baby lotion or baby cream is itself a moisturizing care item.
     # Treat the generic moisturizing claim as grounded when the product-owned
     # identity text explicitly names either item, without relying on SEO captions.
-    if product_type == "baby_care" and {"baby_lotion", "baby_cream"} & set(confirmed):
+    if product_type == "baby_care" and {"baby_lotion", "baby_cream", "baby_oil"} & set(confirmed):
         confirmed.append("moisturizing")
     confirmed = list(dict.fromkeys(confirmed))
     gauze_fact_text = " ".join(
@@ -1208,6 +1207,8 @@ def confirmed_feature_phrase(attributes: ProductAttributes) -> str:
         )
         return f"{material}{attributes.short_product_label}"
     if attributes.product_type == "baby_care":
+        if "baby_oil" in features:
+            return f"{quantity}のベビーオイル" if quantity else "保湿ケアに使うベビーオイル"
         if "moisturizing" in features and ("baby_lotion" in features or "baby_cream" in features):
             components = baby_care_set_components(attributes)
             if len(components) >= 3:
@@ -1485,12 +1486,13 @@ def hashtags_for(
         add("#ベビー寝具")
     elif product_type == "baby_care":
         add("#ベビーケア")
-        add("#保湿ケア", "moisturizing" in features or "baby_lotion" in features or "baby_cream" in features)
+        add("#保湿ケア", "moisturizing" in features or "baby_lotion" in features or "baby_cream" in features or "baby_oil" in features)
         add("#爪ケア", "nail_care" in features)
         add("#鼻吸い", "nasal_aspirator" in features)
         add("#体温計", "thermometer" in features)
         add("#新生児準備", "新生児" in attributes.source_product_text)
         add("#ベビーローション", "baby_lotion" in features)
+        add("#ベビーオイル", "baby_oil" in features)
         add("#全身保湿", "全身" in attributes.source_product_text and "moisturizing" in features)
         add("#ポンプ式", "ポンプ" in attributes.source_product_text)
         add("#毎日の育児")
@@ -4074,8 +4076,9 @@ def tag_evidence_errors(
             term in attributes.source_product_text for term in ["洗える", "洗濯"]
         ),
         "#授乳クッション": "nursing_cushion" in features,
-        "#保湿ケア": "moisturizing" in features or "baby_lotion" in features or "baby_cream" in features,
+        "#保湿ケア": "moisturizing" in features or "baby_lotion" in features or "baby_cream" in features or "baby_oil" in features,
         "#ベビーローション": "baby_lotion" in features,
+        "#ベビーオイル": "baby_oil" in features,
         "#全身保湿": "全身" in attributes.source_product_text and "moisturizing" in features,
         "#ポンプ式": "ポンプ" in attributes.source_product_text,
         "#爪ケア": "nail_care" in features,

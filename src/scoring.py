@@ -19,6 +19,7 @@ from product_type import (
     APPEAL_SHOES,
     APPEAL_SLEEP,
     APPEAL_STORAGE,
+    baby_care_product_label,
     classify_product_type,
     classify_room_product_type,
     diaper_product_label,
@@ -495,6 +496,8 @@ def recommendation_feature(product_type: str, text: str, quantity: str) -> str:
         details = [value for value, marker in [("抱っこ布団", "抱っこ布団"), ("ねんねクッション", "ねんねクッション"), ("ベビー布団", "ベビー布団"), ("ダブルガーゼ", "ダブルガーゼ")] if marker in text]
         return f"{'・'.join(dict.fromkeys(details)) or room_product_label_from_text(product_type, text)}のサイズや洗い替えを確認できる"
     if product_type == "baby_care":
+        if baby_care_product_label(text) == "ベビーオイル":
+            return "保湿ケアに使うベビーオイルで毎日のケア用品を一つに決めやすい"
         if "保湿" in text or "ローション" in text or "クリーム" in text:
             return "保湿ケアに使うベビー保湿剤で毎日のケア用品を一つに決めやすい"
         if "爪" in text:
@@ -576,7 +579,7 @@ def room_product_label_from_text(product_type: str, text: str) -> str:
         "swaddle": "スワドル" if "スワドル" in text else "おくるみ",
         "nursing_support": "ハンズフリー授乳サポート" if "ハンズフリー" in text else "授乳サポート",
         "baby_bedding": "抱っこ布団" if "抱っこ布団" in text else "ねんねクッション" if "ねんねクッション" in text else "ベビー布団",
-        "baby_care": "ベビー保湿剤" if "保湿" in text or "ローション" in text or "クリーム" in text else "ベビー爪切り" if "爪" in text else "鼻吸い器用ノズル" if "鼻" in text and "ノズル" in text else "鼻吸い器" if "鼻" in text else "ベビー体温計" if "体温計" in text else "ベビーケア用品",
+        "baby_care": baby_care_product_label(text),
         "baby_sleep": "スリーパー" if "スリーパー" in text else "ガーゼケット" if "ガーゼケット" in text else "ナイトライト" if "ナイトライト" in text else "ベビー寝具",
         "soothing_plush": "プラネタリウムぬいぐるみ" if "プラネタリウム" in text else "寝かしつけぬいぐるみ",
         "diaper": diaper_product_label(text),

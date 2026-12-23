@@ -22,7 +22,7 @@ ROOM_PRODUCT_TYPE_KEYWORDS = {
     "swaddle": ["おくるみ", "スワドル", "モロー反射", "ねくるみ"],
     "nursing_support": ["授乳サポート", "ハンズフリー授乳", "授乳クッション", "ミルクサポート", "哺乳瓶ホルダー", "おやすみたまご", "Cカーブ", "C字", "授乳用品"],
     "baby_bedding": ["抱っこ布団", "ねんねクッション", "ベビー布団", "背中スイッチ対策", "寝かしつけクッション"],
-    "baby_care": ["保湿", "ベビーローション", "ベビークリーム", "ワセリン", "爪切り", "鼻吸い", "鼻水吸引", "体温計", "ケア用品"],
+    "baby_care": ["保湿", "ベビーローション", "ベビークリーム", "ベビーオイル", "ワセリン", "爪切り", "鼻吸い", "鼻水吸引", "体温計", "ケア用品"],
     "baby_sleep": ["スリーパー", "ガーゼケット", "ベビーケット", "ナイトライト", "ベビーベッド", "寝具", "寝冷え"],
     "soothing_plush": ["寝かしつけぬいぐるみ", "プラネタリウム付きぬいぐるみ", "ぬいぐるみ", "プラネタリウム", "オルゴール", "メロディー", "心音", "投影"],
     "diaper": ["紙おむつ", "紙オムツ", "おむつ", "オムツ", "パンツタイプ", "テープタイプ", "新生児用おむつ", "おむつ替え", "おむつポーチ", "おむつストッカー", "おむつ替えシート"],
@@ -65,6 +65,35 @@ def diaper_product_label(text: str) -> str:
     if any(term in normalized for term in ["おむつポーチ", "オムツポーチ"]):
         return "おむつポーチ"
     return "紙おむつ"
+
+
+def baby_care_product_label(text: str) -> str:
+    """Return the sold baby-care identity, preferring oil over SEO lotion terms."""
+
+    if any(
+        term in text
+        for term in [
+            "ベビーオイル",
+            "椿油",
+            "つばき油",
+            "ツバキ油",
+            "椿オイル",
+            "つばきオイル",
+            "ツバキオイル",
+        ]
+    ):
+        return "ベビーオイル"
+    if any(term in text for term in ["保湿", "ローション", "クリーム"]):
+        return "ベビー保湿剤"
+    if "爪" in text:
+        return "ベビー爪切り"
+    if "鼻" in text and "ノズル" in text:
+        return "鼻吸い器用ノズル"
+    if "鼻" in text:
+        return "鼻吸い器"
+    if "体温計" in text:
+        return "ベビー体温計"
+    return "ベビーケア用品"
 
 # Mixed gift sets that merely include a diaper pouch need bundle-specific
 # copy.  Treating one included component as the whole sold item misstates the
@@ -424,6 +453,7 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
                 "ボディソープ",
                 "保湿ミルク",
                 "リッチミルク",
+                "ベビーオイル",
             ],
         )
         if has_care_identity and contains_any(name_text, EXPLICIT_CHILD_AUDIENCE_TERMS):
@@ -602,7 +632,7 @@ def room_product_label(product: Product, product_type: str | None = None) -> str
         "formula": "粉ミルク" if "粉ミルク" in text else "液体ミルク" if "液体ミルク" in text else "ミルク",
         "swaddle": "スワドル" if "スワドル" in text else "おくるみ",
         "nursing_support": "ハンズフリー授乳サポート" if "ハンズフリー" in text else "授乳サポート",
-        "baby_care": "ベビー保湿剤" if "保湿" in text or "ローション" in text or "クリーム" in text else "ベビー爪切り" if "爪" in text else "鼻吸い器用ノズル" if "鼻" in text and "ノズル" in text else "鼻吸い器" if "鼻" in text else "ベビー体温計" if "体温計" in text else "ベビーケア用品",
+        "baby_care": baby_care_product_label(text),
         "baby_sleep": "スリーパー" if "スリーパー" in text else "ガーゼケット" if "ガーゼケット" in text else "ナイトライト" if "ナイトライト" in text else "ベビー寝具",
         "baby_bedding": "抱っこ布団" if "抱っこ布団" in text else "ねんねクッション" if "ねんねクッション" in text else "ベビー布団",
         "soothing_plush": "プラネタリウムぬいぐるみ" if "プラネタリウム" in text else "寝かしつけぬいぐるみ",

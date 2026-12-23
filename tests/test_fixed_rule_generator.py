@@ -722,6 +722,39 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         )
         self.assertEqual(generated.status, "ready", generated.quality_errors)
 
+    def test_baby_oil_identity_beats_lotion_seo_terms(self) -> None:
+        product = Product(
+            category="ベビーケア",
+            name=(
+                "生の椿油 15ml 椿オイル 保湿 ローション ボディケア "
+                "ヘアオイル ベビーオイル 子供 全身 肌 髪"
+            ),
+            url="https://example.com/baby-care/camellia-oil",
+            price=1980,
+            review_count=120,
+            review_average=4.5,
+            caption="無添加100％のベビーオイルとして使える椿油",
+            catchcopy="携帯用の保湿オイル",
+            shop_name="椿油店",
+            image_url="https://example.com/baby-care/camellia-oil.jpg",
+        )
+
+        attributes = extract_attributes(product)
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 24)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(attributes.product_type, "baby_care")
+        self.assertEqual(attributes.short_product_label, "ベビーオイル")
+        self.assertIn("baby_oil", attributes.confirmed_features)
+        self.assertNotIn("baby_lotion", attributes.confirmed_features)
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertTrue(generated.title.startswith("ベビーオイル｜"))
+        self.assertIn("#ベビーオイル", generated.hashtags)
+        self.assertNotIn("#ベビーローション", generated.hashtags)
+        self.assertIn("ベビーオイル", generated.recommendation_reason)
+
     def test_specific_sleep_light_beats_generic_baby_sleep_terms(self) -> None:
         product = replace(
             product_for("sleep_light"),
