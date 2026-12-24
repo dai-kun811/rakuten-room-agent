@@ -18,6 +18,7 @@ from room_operation_contract import (
     routine_date_jst,
     validate_incident_transition,
     validate_manifest_v2,
+    validate_post_candidate_identity,
     validate_slot_transition,
 )
 
@@ -188,6 +189,43 @@ class RoomOperationContractTests(unittest.TestCase):
         value["product_type"] = "baby_care"
         with self.assertRaisesRegex(ContractError, "baby_care_refill_only_identity"):
             validate_manifest_v2(payload)
+
+    def test_post_candidate_rejects_lotion_copy_for_single_baby_oil(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": (
+                    "生の椿油 15ml ベビーオイル 子供 全身 "
+                    "スキンケアオイル ローション"
+                ),
+                "product_type": "baby_care",
+                "short_product_label": "ベビー保湿剤",
+                "title": "ベビー保湿剤｜お風呂上がりの保湿に",
+                "recommendation_reason": "ベビー保湿剤で毎日のケアをまとめる。",
+                "confirmed_features": ["baby_lotion", "moisturizing"],
+                "hashtags": ["#保湿ケア", "#ベビーローション"],
+            }
+        )
+        with self.assertRaisesRegex(ContractError, "baby_oil_copy_identity"):
+            validate_post_candidate_identity(value)
+
+    def test_post_candidate_accepts_grounded_single_baby_oil_copy(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": (
+                    "生の椿油 15ml ベビーオイル 子供 全身 "
+                    "スキンケアオイル ローション"
+                ),
+                "product_type": "baby_care",
+                "short_product_label": "ベビーオイル",
+                "title": "ベビーオイル｜お風呂上がりの保湿に",
+                "recommendation_reason": "ベビーオイルで毎日のケアをまとめる。",
+                "confirmed_features": ["baby_oil", "moisturizing"],
+                "hashtags": ["#保湿ケア", "#ベビーオイル"],
+            }
+        )
+        validate_post_candidate_identity(value)
 
     def test_manifest_rejects_mixed_diaper_gift_bundle(self) -> None:
         payload = manifest()

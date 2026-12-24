@@ -97,6 +97,30 @@ class RoomOrchestratorFaultTests(unittest.TestCase):
         self.assertEqual(gateway.calls, 1)
         self.assertEqual(len(self.ledger.read_text(encoding="utf-8").splitlines()), 1)
 
+    def test_stale_baby_oil_copy_stops_before_attempt_and_submit(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": "生の椿油 15ml ベビーオイル ローション",
+                "product_type": "baby_care",
+                "short_product_label": "ベビー保湿剤",
+                "title": "ベビー保湿剤｜お風呂上がりの保湿に",
+                "recommendation_reason": "ベビー保湿剤で毎日のケアをまとめる。",
+                "confirmed_features": ["baby_lotion", "moisturizing"],
+                "hashtags": ["#保湿ケア", "#ベビーローション"],
+            }
+        )
+        gateway = Gateway()
+        orchestrator = RoomOrchestrator(self.store, gateway)
+        with self.assertRaisesRegex(ContractError, "baby_oil_copy_identity"):
+            orchestrator.execute_slot("2026-10-07", "noon", value, now=NOW)
+        self.assertEqual(gateway.calls, 0)
+        self.assertEqual(
+            self.store.get_slot("2026-10-07", "noon").status,
+            SlotStatus.READY,
+        )
+        self.assertIsNone(self.store.get_active_post_attempt("2026-10-07", "noon"))
+
     def test_crash_after_claim_does_not_issue_second_submit(self) -> None:
         gateway = Gateway()
         orchestrator = RoomOrchestrator(

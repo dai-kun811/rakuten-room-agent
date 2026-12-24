@@ -6,7 +6,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
-from room_operation_contract import IncidentStatus, ReasonCode, SlotStatus, posting_window_open
+from room_operation_contract import (
+    IncidentStatus,
+    ReasonCode,
+    SlotStatus,
+    posting_window_open,
+    validate_post_candidate_identity,
+)
 from room_state_store import RoomStateStore, StateConflictError
 
 
@@ -133,6 +139,7 @@ class RoomOrchestrator:
             raise StateConflictError("candidate URL does not match accepted manifest")
         if str(candidate.get("content_hash", "")) != current.content_hash:
             raise StateConflictError("candidate content hash does not match accepted manifest")
+        validate_post_candidate_identity(candidate)
 
         attempt = self.store.claim_post_attempt(
             routine_date, slot, expected_version=current.version, now=now

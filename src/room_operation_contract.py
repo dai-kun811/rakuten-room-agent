@@ -10,7 +10,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from product_type import room_product_identity_error
+from product_type import baby_care_product_label, room_product_identity_error
 
 
 def _load_jst():
@@ -471,6 +471,52 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
     errors = quality.get("errors")
     if errors not in ([], ()):
         raise ContractError(f"manifest slot {slot} candidate quality errors must be empty")
+
+
+def validate_post_candidate_identity(candidate: Mapping[str, Any]) -> None:
+    """Reject stale baby-oil copy immediately before an external submission.
+
+    A manifest can have been accepted before a stricter generator fix reached
+    the posting host.  Revalidating the currently executable candidate here
+    prevents SEO terms such as ``ローション`` from changing a sold oil item's
+    label, feature set, or hashtag.  Explicit multi-product care sets are left
+    to their dedicated set rules.
+    """
+
+    if str(candidate.get("product_type", "")).strip() != "baby_care":
+        return
+    product_name = str(candidate.get("product_name", "")).strip()
+    if baby_care_product_label(product_name) != "ベビーオイル":
+        return
+    is_explicit_set = any(
+        marker in product_name for marker in ("セット", "トライアル", "3品", "４品", "4品")
+    )
+    if is_explicit_set:
+        return
+
+    short_label = str(candidate.get("short_product_label", "")).strip()
+    title = str(candidate.get("title", "")).strip()
+    recommendation = str(candidate.get("recommendation_reason", "")).strip()
+    hashtags = {
+        str(value).strip()
+        for value in candidate.get("hashtags", [])
+        if str(value).strip()
+    }
+    features = {
+        str(value).strip()
+        for value in candidate.get("confirmed_features", [])
+        if str(value).strip()
+    }
+    if short_label != "ベビーオイル":
+        raise ContractError("baby_oil_copy_identity: short label must be ベビーオイル")
+    if not title.startswith("ベビーオイル｜"):
+        raise ContractError("baby_oil_copy_identity: title must identify ベビーオイル")
+    if "ベビーオイル" not in recommendation:
+        raise ContractError("baby_oil_copy_identity: recommendation must identify ベビーオイル")
+    if "baby_oil" not in features or features & {"baby_lotion", "baby_cream"}:
+        raise ContractError("baby_oil_copy_identity: confirmed features mismatch")
+    if "#ベビーオイル" not in hashtags or hashtags & {"#ベビーローション", "#ベビークリーム"}:
+        raise ContractError("baby_oil_copy_identity: hashtags mismatch")
 
 
 def _required_text(payload: Mapping[str, Any], key: str) -> str:
