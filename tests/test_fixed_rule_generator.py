@@ -211,6 +211,19 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertEqual(classify_product_type(product), "baby_care")
 
+    def test_generic_family_lotion_with_baby_seo_token_is_not_baby_care(self) -> None:
+        product = replace(
+            product_for("baby_care"),
+            name=(
+                "モイスチャライジングローション 236mL 保湿乳液 顔 全身 "
+                "乾燥肌 敏感肌 スキンケア ベビー 低刺激 無香料 ポンプ"
+            ),
+            caption="弱酸性の敏感肌・乾燥肌向けフェイス＆ボディ用保湿乳液",
+            catchcopy="敏感肌用スキンケアブランドの保湿乳液",
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+
     def test_skincare_guard_does_not_reject_cream_colored_swaddle(self) -> None:
         product = replace(
             product_for("swaddle"),

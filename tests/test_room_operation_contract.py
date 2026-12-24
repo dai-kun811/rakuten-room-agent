@@ -227,6 +227,28 @@ class RoomOperationContractTests(unittest.TestCase):
         )
         validate_post_candidate_identity(value)
 
+    def test_post_candidate_rejects_generic_lotion_with_baby_seo_token(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": (
+                    "モイスチャライジングローション 236mL 保湿乳液 顔 全身 "
+                    "乾燥肌 敏感肌 スキンケア ベビー 低刺激 無香料 ポンプ"
+                ),
+                "product_type": "baby_care",
+                "short_product_label": "ベビー保湿剤",
+                "title": "ベビー保湿剤｜お風呂上がりの保湿に",
+                "recommendation_reason": "ベビー保湿剤で毎日のケアをまとめる。",
+                "confirmed_features": ["baby_lotion", "moisturizing"],
+                "hashtags": ["#保湿ケア", "#ベビーローション"],
+            }
+        )
+        with self.assertRaisesRegex(
+            ContractError,
+            "post_candidate_identity: baby_care_audience_missing",
+        ):
+            validate_post_candidate_identity(value)
+
     def test_manifest_rejects_mixed_diaper_gift_bundle(self) -> None:
         payload = manifest()
         value = payload["slots"]["morning"]["candidate"]

@@ -483,9 +483,13 @@ def validate_post_candidate_identity(candidate: Mapping[str, Any]) -> None:
     to their dedicated set rules.
     """
 
-    if str(candidate.get("product_type", "")).strip() != "baby_care":
-        return
+    product_type = str(candidate.get("product_type", "")).strip()
     product_name = str(candidate.get("product_name", "")).strip()
+    if product_type != "baby_care":
+        return
+    identity_error = room_product_identity_error(product_name, product_type)
+    if identity_error:
+        raise ContractError(f"post_candidate_identity: {identity_error}")
     if baby_care_product_label(product_name) != "ベビーオイル":
         return
     is_explicit_set = any(

@@ -228,14 +228,24 @@ WEARABLE_SWADDLE_TERMS = ["ファスナー", "スリーパー", "モロー反射
 # explicit in the listing name before using baby-care copy.
 GENERIC_SKINCARE_TERMS = ["保湿", "ローション", "クリーム", "ワセリン", "化粧水", "美容液"]
 EXPLICIT_BABY_SKINCARE_TERMS = [
-    "ベビー",
-    "baby",
+    "ベビー保湿剤",
+    "ベビーケア",
+    "ベビーローション",
+    "ベビークリーム",
+    "ベビーオイル",
+    "ベビーミルク",
+    "ベビーワセリン",
+    "ベビー用",
+    "baby lotion",
+    "baby cream",
+    "baby oil",
     "赤ちゃん用",
     "あかちゃん用",
     "新生児用",
     "乳児用",
     "0ヶ月",
     "0ヵ月",
+    "0歳",
 ]
 STRONG_SWADDLE_IDENTITY_TERMS = ["モロー反射", "ねくるみ", "手が出せる", "足が出せる", "ファスナー"]
 
@@ -456,7 +466,18 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
                 "ベビーオイル",
             ],
         )
-        if has_care_identity and contains_any(name_text, EXPLICIT_CHILD_AUDIENCE_TERMS):
+        is_generic_skincare = contains_any(name_text, GENERIC_SKINCARE_TERMS)
+        if (
+            has_care_identity
+            and is_generic_skincare
+            and contains_any(name_text, EXPLICIT_BABY_SKINCARE_TERMS)
+        ):
+            return ""
+        if (
+            has_care_identity
+            and not is_generic_skincare
+            and contains_any(name_text, EXPLICIT_CHILD_AUDIENCE_TERMS)
+        ):
             return ""
         return "baby_care_audience_missing"
     if normalized_type == "baby_sleep":
