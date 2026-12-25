@@ -36,8 +36,8 @@ def candidate() -> dict:
     return {
         "product_url": "https://item.rakuten.co.jp/shop/item-1",
         "normalized_url": "https://item.rakuten.co.jp/shop/item-1",
-        "product_name": "商品",
-        "product_type": "test",
+        "product_name": "スワドル おくるみ モロー反射 新生児",
+        "product_type": "swaddle",
         "body": body,
         "hashtags": ["#育児"],
         "content_hash": hashlib.sha256(
@@ -84,7 +84,7 @@ class RoomOrchestratorFaultTests(unittest.TestCase):
         self.store.create_slot(
             "2026-10-07", "noon", status=SlotStatus.READY,
             manifest_revision=1, normalized_url=value["normalized_url"],
-            content_hash=value["content_hash"], product_type="test", now=NOW,
+            content_hash=value["content_hash"], product_type="swaddle", now=NOW,
         )
 
     def test_success_posts_once_and_syncs_legacy_ledger(self) -> None:

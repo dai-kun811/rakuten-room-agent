@@ -474,22 +474,22 @@ def _validate_manifest_slot(slot: str, value: Any) -> None:
 
 
 def validate_post_candidate_identity(candidate: Mapping[str, Any]) -> None:
-    """Reject stale baby-oil copy immediately before an external submission.
+    """Revalidate the sold-item identity immediately before submission.
 
     A manifest can have been accepted before a stricter generator fix reached
-    the posting host.  Revalidating the currently executable candidate here
-    prevents SEO terms such as ``ローション`` from changing a sold oil item's
-    label, feature set, or hashtag.  Explicit multi-product care sets are left
-    to their dedicated set rules.
+    the posting host.  Revalidating the currently executable candidate keeps
+    accessory-only products and SEO-only audience claims from reaching the
+    external submit boundary.  Baby-oil copy then receives its additional
+    label, feature, and hashtag checks.
     """
 
     product_type = str(candidate.get("product_type", "")).strip()
     product_name = str(candidate.get("product_name", "")).strip()
-    if product_type != "baby_care":
-        return
     identity_error = room_product_identity_error(product_name, product_type)
     if identity_error:
         raise ContractError(f"post_candidate_identity: {identity_error}")
+    if product_type != "baby_care":
+        return
     if baby_care_product_label(product_name) != "ベビーオイル":
         return
     is_explicit_set = any(

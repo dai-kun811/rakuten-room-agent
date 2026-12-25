@@ -249,6 +249,51 @@ class RoomOperationContractTests(unittest.TestCase):
         ):
             validate_post_candidate_identity(value)
 
+    def test_manifest_rejects_pipe_delimited_baby_skincare_seo(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value.update(
+            {
+                "product_name": (
+                    "【公式】モイスチャライジングローション 236mL | 保湿乳液 顔 全身 "
+                    "乾燥肌 敏感肌 ベビー ベビーローション 低刺激 無香料"
+                ),
+                "product_type": "baby_care",
+            }
+        )
+        with self.assertRaisesRegex(ContractError, "baby_care_audience_missing"):
+            validate_manifest_v2(payload)
+
+    def test_manifest_rejects_nursing_cover_only(self) -> None:
+        payload = manifest()
+        value = payload["slots"]["morning"]["candidate"]
+        value.update(
+            {
+                "product_name": (
+                    "抱き枕 カバー 単品 ガーゼ 授乳クッション 洗い替え"
+                ),
+                "product_type": "nursing_support",
+            }
+        )
+        with self.assertRaisesRegex(ContractError, "nursing_cover_only_identity"):
+            validate_manifest_v2(payload)
+
+    def test_post_candidate_rejects_nursing_cover_only(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": (
+                    "抱き枕 カバー 単品 ガーゼ 授乳クッション 洗い替え"
+                ),
+                "product_type": "nursing_support",
+            }
+        )
+        with self.assertRaisesRegex(
+            ContractError,
+            "post_candidate_identity: nursing_cover_only_identity",
+        ):
+            validate_post_candidate_identity(value)
+
     def test_manifest_rejects_mixed_diaper_gift_bundle(self) -> None:
         payload = manifest()
         value = payload["slots"]["morning"]["candidate"]

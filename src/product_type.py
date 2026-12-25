@@ -247,7 +247,13 @@ EXPLICIT_BABY_SKINCARE_TERMS = [
     "0ヵ月",
     "0歳",
 ]
+BABY_SKINCARE_PRIMARY_NAME_LIMIT = 96
 STRONG_SWADDLE_IDENTITY_TERMS = ["モロー反射", "ねくるみ", "手が出せる", "足が出せる", "ファスナー"]
+
+NURSING_COVER_ONLY_PATTERN = re.compile(
+    r"(?:カバー[\s　]*(?:のみ|単品)|洗い替え(?:用)?[\s　]*カバー|専用[\s　]*カバー)",
+    flags=re.IGNORECASE,
+)
 
 BABY_BEDDING_BASE_PATTERN = r"(?:抱っこ布団|ねんねクッション|ベビー布団)"
 BABY_BEDDING_COVER_ONLY_PATTERN = re.compile(
@@ -410,6 +416,19 @@ def contains_any(text: str, words: list[str]) -> bool:
     return any(word.lower() in text for word in words)
 
 
+def baby_skincare_primary_name(name_text: str) -> str:
+    """Return the sold-item part of an SEO-heavy skincare title.
+
+    Marketplace titles commonly append pipe-delimited search keywords.  Baby
+    audience terms found only in that suffix do not establish that the actual
+    lotion is a baby product.  The bounded leading segment keeps the identity
+    decision fail-closed when no delimiter is present but a long SEO tail is.
+    """
+
+    primary = re.split(r"[|｜]", name_text, maxsplit=1)[0]
+    return primary[:BABY_SKINCARE_PRIMARY_NAME_LIMIT]
+
+
 def is_supported_soothing_plush_identity(name_text: str) -> bool:
     if contains_any(name_text, UNSUPPORTED_PRIZE_MACHINE_TERMS):
         return False
@@ -439,6 +458,10 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
         return "stroller_cover_identity"
     if normalized_type == "diaper" and is_mixed_diaper_gift_bundle(name_text):
         return "diaper_mixed_gift_bundle_identity"
+    if normalized_type == "nursing_support" and NURSING_COVER_ONLY_PATTERN.search(
+        name_text
+    ):
+        return "nursing_cover_only_identity"
     if BABY_BEDDING_COVER_ONLY_PATTERN.search(name_text) and "カバー付き" not in name_text:
         return "bedding_cover_only_identity"
     if normalized_type == "soothing_plush":
@@ -467,10 +490,11 @@ def room_product_identity_error(product_name: str, product_type: str) -> str:
             ],
         )
         is_generic_skincare = contains_any(name_text, GENERIC_SKINCARE_TERMS)
+        primary_name = baby_skincare_primary_name(name_text)
         if (
             has_care_identity
             and is_generic_skincare
-            and contains_any(name_text, EXPLICIT_BABY_SKINCARE_TERMS)
+            and contains_any(primary_name, EXPLICIT_BABY_SKINCARE_TERMS)
         ):
             return ""
         if (
@@ -541,6 +565,8 @@ def classify_room_product_type(product: Product) -> str:
     if contains_any(name_text, UNSUPPORTED_BABY_CARRIER_TERMS):
         return "unknown"
     if is_mixed_diaper_gift_bundle(name_text):
+        return "unknown"
+    if NURSING_COVER_ONLY_PATTERN.search(name_text):
         return "unknown"
     if contains_any(name_text, NON_WEARABLE_SWADDLE_TERMS) and not contains_any(
         name_text, WEARABLE_SWADDLE_TERMS
@@ -636,7 +662,10 @@ def classify_room_product_type(product: Product) -> str:
             if (
                 product_type == "baby_care"
                 and contains_any(name_text, GENERIC_SKINCARE_TERMS)
-                and not contains_any(name_text, EXPLICIT_BABY_SKINCARE_TERMS)
+                and not contains_any(
+                    baby_skincare_primary_name(name_text),
+                    EXPLICIT_BABY_SKINCARE_TERMS,
+                )
             ):
                 return "unknown"
             return product_type

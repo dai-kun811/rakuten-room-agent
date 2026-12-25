@@ -224,6 +224,32 @@ class FixedRuleGeneratorTest(unittest.TestCase):
 
         self.assertEqual(classify_product_type(product), "unknown")
 
+    def test_generic_family_lotion_with_pipe_delimited_baby_seo_is_not_baby_care(self) -> None:
+        product = replace(
+            product_for("baby_care"),
+            name=(
+                "【公式】モイスチャライジングローション 236mL | 保湿乳液 顔 全身 "
+                "乾燥肌 敏感肌 ベビー ベビーローション 低刺激 無香料"
+            ),
+            caption="敏感肌・乾燥肌向けフェイス＆ボディ用保湿乳液",
+            catchcopy="敏感肌用スキンケアブランドの保湿乳液",
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+
+    def test_nursing_pillow_cover_only_is_not_nursing_support(self) -> None:
+        product = replace(
+            product_for("nursing_support"),
+            name="抱き枕 カバー 単品 ガーゼ 授乳クッション 洗い替え",
+            caption=(
+                "こちらの商品は洗い替えカバー単品です。"
+                "中身のクッションは付属しておりません。"
+            ),
+            catchcopy="抱き枕専用カバーです",
+        )
+
+        self.assertEqual(classify_product_type(product), "unknown")
+
     def test_skincare_guard_does_not_reject_cream_colored_swaddle(self) -> None:
         product = replace(
             product_for("swaddle"),
