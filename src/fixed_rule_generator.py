@@ -1129,24 +1129,40 @@ def select_checkpoints(product_type: str, text: str) -> list[str]:
     return preferred[:3]
 
 
+def wipes_package_facts(attributes: ProductAttributes) -> tuple[str, str]:
+    """Return an explicit per-pack sheet count and package count when present."""
+    match = re.search(
+        r"(?P<sheets>\d+)\s*枚(?:入|入り)?\s*[×xX]\s*"
+        r"(?P<packs>\d+)\s*(?P<unit>個|袋|箱|パック)(?:セット)?",
+        attributes.source_product_text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return "", ""
+    return f"{match.group('sheets')}枚", f"{match.group('packs')}{match.group('unit')}"
+
+
 def confirmed_feature_phrase(attributes: ProductAttributes) -> str:
     features = set(attributes.confirmed_features)
     quantity = attributes.confirmed_quantity_features[0] if attributes.confirmed_quantity_features else ""
     source = attributes.source_product_text
     if attributes.product_type == "wipes":
         prefix = "厚手の" if "thick" in features else ""
-        sheet_count = next(
-            (value for value in attributes.confirmed_quantity_features if value.endswith("枚")),
-            "",
-        )
-        package_count = next(
-            (
-                value
-                for value in attributes.confirmed_quantity_features
-                if value.endswith(("個", "袋", "箱", "パック"))
-            ),
-            "",
-        )
+        sheet_count, package_count = wipes_package_facts(attributes)
+        if not sheet_count:
+            sheet_count = next(
+                (value for value in attributes.confirmed_quantity_features if value.endswith("枚")),
+                "",
+            )
+        if not package_count:
+            package_count = next(
+                (
+                    value
+                    for value in attributes.confirmed_quantity_features
+                    if value.endswith(("個", "袋", "箱", "パック"))
+                ),
+                "",
+            )
         if sheet_count and package_count:
             quantity_text = f"{sheet_count}入り×{package_count}の"
         else:
@@ -2619,7 +2635,7 @@ def product_specific_distinctive_copy(
         )
         overseas = "海外通販" in attributes.source_product_text
         titles = [
-            f"{label}｜{age_text}向けを補充" if age_text else f"{label}｜容量と本数を確認",
+            f"{label}｜{age_text}向けを補充" if age_text else f"{label}｜容量と{package_unit}数を確認",
             f"{label}｜{pack_text}を使い切れる量か確認",
             f"{label}｜授乳ペースに合うまとめ買い",
             f"{label}｜賞味期限までに使える量を選ぶ",
@@ -3389,6 +3405,11 @@ def validate_post(
             errors.append("手口ふきにおむつ替え文脈を使用")
         if attributes.short_product_label == "おしりふき" and "手口ふき" in combined:
             errors.append("おしりふきに手口ふき文脈を使用")
+        sheet_count, package_count = wipes_package_facts(attributes)
+        if sheet_count and package_count and not all(
+            fact in post.body for fact in (sheet_count, package_count)
+        ):
+            errors.append("product_specific_fact_missing: ふき取り用品の1パック枚数と個数が本文にない")
     if "誕生日" in combined and "誕生日向け" not in attributes.confirmed_gift_features:
         errors.append("未確認の誕生日用途を使用")
     if f"{attributes.short_product_label}の{attributes.short_product_label}" in combined:

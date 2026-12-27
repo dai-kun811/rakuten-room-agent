@@ -605,6 +605,7 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             self.assertEqual(generated.status, "ready", generated.quality_errors)
             self.assertIn("袋", generated.body)
             self.assertNotIn("缶", generated.body)
+            self.assertNotIn("本数", generated.title)
 
     def test_formula_composite_pack_uses_sale_unit_facts(self) -> None:
         name = "明治ほほえみ(2缶入×2セット(1缶780g)) 粉ミルク"
@@ -2547,6 +2548,33 @@ class FixedRuleGeneratorTest(unittest.TestCase):
         self.assertEqual(generated.status, "ready", generated.quality_errors)
         self.assertIn("6枚", generated.body)
         self.assertIn("12パック", generated.body)
+
+    def test_hand_wipes_use_per_pack_count_instead_of_total_count(self) -> None:
+        product = replace(
+            product_for("wipes"),
+            name="手口拭き 大容量 2400枚 (80枚入×30個セット) ノンアルコール",
+            caption="純水99%の手口ふき。80枚入り×30個（総数2400枚）。食後にも使えます。",
+            catchcopy="手口拭き 大容量 2400枚 (80枚入×30個セット)",
+            url="https://example.com/wipes/total-and-per-pack",
+        )
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 28)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "ready", generated.quality_errors)
+        self.assertIn("80枚入り×30個", generated.body)
+        self.assertNotIn("2400枚入り×30個", generated.body)
+        invalid = replace(
+            generated,
+            body=generated.body.replace("80枚入り×30個", "2400枚入り×30個"),
+        )
+        self.assertTrue(
+            any(
+                "1パック枚数と個数" in error
+                for error in validate_post(invalid, generated.attributes)
+            )
+        )
 
     def test_hand_wipes_copy_avoids_colliding_context_and_abstract_panic_claims(self) -> None:
         product = replace(
