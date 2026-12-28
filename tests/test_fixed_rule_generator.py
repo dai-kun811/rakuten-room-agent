@@ -823,6 +823,31 @@ class FixedRuleGeneratorTest(unittest.TestCase):
             generated.quality_errors,
         )
 
+    def test_adult_formula_cannot_generate_infant_feeding_copy(self) -> None:
+        product = replace(
+            product_for("formula"),
+            name=(
+                "ミルク生活プラス スティックタイプ 10本入×3箱セット "
+                "大人のための粉ミルク 高齢者 栄養補助食品"
+            ),
+            caption="20g 10本 粉ミルク 栄養補助食品",
+            catchcopy="大人の健康を支える粉ミルク",
+        )
+
+        generated = FixedRulePostGenerator().generate(
+            score_product(product, date(2026, 12, 28)),
+            context=GenerationContext(),
+        )
+
+        self.assertEqual(generated.status, "needs_review")
+        self.assertTrue(
+            any(
+                "non_parenting_product_identity" in error
+                for error in generated.quality_errors
+            ),
+            generated.quality_errors,
+        )
+
     def test_sleep_light_with_night_light_overlap_stays_quality_ready(self) -> None:
         product = replace(
             product_for("sleep_light"),

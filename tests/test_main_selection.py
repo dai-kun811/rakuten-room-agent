@@ -79,11 +79,16 @@ class MainSelectionTest(unittest.TestCase):
             scored("ふるさと納税 おしりふき まとめ買い", "https://example.com/furusato-wipes", 99).product,
             scored("ペット おむつ 犬用 紙おむつ", "https://example.com/pet-diaper", 99).product,
             scored("大人用紙おむつ 介護 パンツ", "https://example.com/adult-diaper", 98).product,
+            scored(
+                "大人のための粉ミルク 高齢者 栄養補助食品",
+                "https://example.com/adult-formula",
+                97,
+            ).product,
         ]
 
         kept, removed = exclude_non_room_candidates(candidates)
 
-        self.assertEqual(removed, 3)
+        self.assertEqual(removed, 4)
         self.assertEqual([item.url for item in kept], ["https://example.com/baby-diaper"])
 
     def test_parse_blocked_urls_normalizes_recovery_exclusions(self) -> None:

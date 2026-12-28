@@ -278,6 +278,28 @@ class RoomOperationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "nursing_cover_only_identity"):
             validate_manifest_v2(payload)
 
+    def test_manifest_and_pre_submit_reject_adult_formula(self) -> None:
+        value = candidate()
+        value.update(
+            {
+                "product_name": (
+                    "ミルク生活プラス スティックタイプ 10本入×3箱セット "
+                    "大人のための粉ミルク 高齢者 栄養補助食品"
+                ),
+                "product_type": "formula",
+            }
+        )
+        payload = manifest()
+        payload["slots"]["morning"]["candidate"] = value
+
+        with self.assertRaisesRegex(ContractError, "non_parenting_product_identity"):
+            validate_manifest_v2(payload)
+        with self.assertRaisesRegex(
+            ContractError,
+            "post_candidate_identity: non_parenting_product_identity",
+        ):
+            validate_post_candidate_identity(value)
+
     def test_post_candidate_rejects_nursing_cover_only(self) -> None:
         value = candidate()
         value.update(
